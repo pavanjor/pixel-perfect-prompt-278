@@ -102,7 +102,7 @@ export function OvertimeTracker() {
     </header>
     <main>
       <div className="page-heading">
-        <div><p className="eyebrow">SEU TEMPO TEM VALOR</p><h1>Minhas horas extras</h1><div className="shift-meta"><span><Clock3 size={14} /> Turno 08:00 às 17:30</span><span><Coffee size={14} /> Almoço 1h30 · dias normais</span></div></div>
+        <div><p className="eyebrow">SEU TEMPO TEM VALOR</p><h1>Minhas horas extras</h1><div className="shift-meta"><span><Clock3 size={14} /> Turno 08:00 às 17:30</span><span><Coffee size={14} /> Almoço 1h30 · seg a sex</span></div></div>
         <div className="month-picker"><Button variant="ghost" size="icon" aria-label="Mês anterior" title="Mês anterior" onClick={() => navigateMonth(-1)}><ChevronLeft /></Button><strong>{month ? monthLabel(month) : "Mês atual"}</strong><Button variant="ghost" size="icon" aria-label="Próximo mês" title="Próximo mês" onClick={() => navigateMonth(1)}><ChevronRight /></Button></div>
       </div>
       <div className="dashboard-grid">
@@ -113,7 +113,7 @@ export function OvertimeTracker() {
             <Input className="tracker-input" id="work-date" type="date" value={date} disabled={editing || busy} required onChange={(event) => setDate(event.target.value)} />
             <div className="time-fields"><div><label className="field-label" htmlFor="arrival"><ArrowDownToLine /> Chegada</label><Input className="tracker-input" id="arrival" type="time" value={arrival} disabled={type === "folga" || busy} required onChange={(event) => setArrival(event.target.value)} /></div><div><label className="field-label" htmlFor="departure"><ArrowUpFromLine /> Saída</label><Input className="tracker-input" id="departure" type="time" value={departure} disabled={type === "folga" || busy} required onChange={(event) => setDeparture(event.target.value)} /></div></div>
             <label className="field-label" htmlFor="day-type">Tipo do dia</label>
-            <select className="day-select" id="day-type" value={type} disabled={busy} onChange={(event) => setType(event.target.value as DayType)}><option value="auto">Automático · Semana 50% / Domingo 100%</option><option value="feriado">Feriado · 100%</option><option value="folga">Folga / Não trabalhei</option></select>
+            <select className="day-select" id="day-type" value={type} disabled={busy} onChange={(event) => setType(event.target.value as DayType)}><option value="auto">Automático · Seg a Sex 50% / Sáb, Dom e feriado 100%</option><option value="feriado">Feriado · 100%</option><option value="folga">Folga / Não trabalhei</option></select>
             <div className="calculation-preview"><span>{preview?.rate === 100 ? "100% · sem desconto de almoço" : preview?.rate === 0 ? "Dia de folga" : "Prévia de horas extras · 50%"}</span><strong>{preview ? `${formatMinutes(preview.minutes)} · ${currency(preview.value)}` : "—"}</strong></div>
             <Button className="save-button" type="submit" disabled={!ready || busy || !date}>{saving ? <Loader2 className="animate-spin" /> : <Check />}{saving ? "Salvando…" : editing || hasExisting ? "Atualizar dia" : "Salvar dia"}</Button>
             {editing && <Button variant="ghost" className="w-full mt-2" onClick={resetForm} type="button"><X /> Cancelar edição</Button>}
@@ -124,8 +124,8 @@ export function OvertimeTracker() {
         <section className="summary-section" aria-label="Resumo do mês">
           <h2 className="section-title"><CircleDollarSign /> Resumo do mês</h2>
           <div className="summary-grid">
-            <article className="summary-stat"><span className="rate-label"><i className="rate-dot" /> ADICIONAL 50%</span><h3>{loading ? "—" : formatMinutes(total50)}</h3><p>Segunda a sábado</p><strong>{loading ? "—" : currency(value50)}</strong></article>
-            <article className="summary-stat premium"><span className="rate-label"><i className="rate-dot" /> ADICIONAL 100%</span><h3>{loading ? "—" : formatMinutes(total100)}</h3><p>Domingos e feriados</p><strong>{loading ? "—" : currency(value100)}</strong></article>
+            <article className="summary-stat"><span className="rate-label"><i className="rate-dot" /> ADICIONAL 50%</span><h3>{loading ? "—" : formatMinutes(total50)}</h3><p>Segunda a sexta</p><strong>{loading ? "—" : currency(value50)}</strong></article>
+            <article className="summary-stat premium"><span className="rate-label"><i className="rate-dot" /> ADICIONAL 100%</span><h3>{loading ? "—" : formatMinutes(total100)}</h3><p>Sábados, domingos e feriados</p><strong>{loading ? "—" : currency(value100)}</strong></article>
           </div>
           <div className="total-earnings"><div><span>Total estimado a receber</span><strong data-testid="total-earnings">{loading ? "—" : currency(value50 + value100)}</strong></div><span className="earnings-icon"><CircleDollarSign size={25} /></span></div>
           <p className="summary-footnote"><Info size={12} /> Salário base {currency(SALARY)} · Divisor 200h</p>

@@ -15,8 +15,9 @@ export function calculateDay(day: DayInput) {
   const start = minutes(day.arrival);
   const end = minutes(day.departure);
   if (end <= start) throw new Error("A saída deve ser depois da chegada, no mesmo dia.");
-  const sunday = new Date(`${day.date}T12:00:00`).getDay() === 0;
-  const fullRate = day.type === "feriado" || sunday || HOLIDAYS.includes(day.date);
+  const weekday = new Date(`${day.date}T12:00:00`).getDay();
+  const restDay = weekday === 0 || weekday === 6;
+  const fullRate = day.type === "feriado" || restDay || HOLIDAYS.includes(day.date);
   const overtime = fullRate
     ? end - start
     : Math.max(0, Math.min(end, 480) - start) + Math.max(0, end - Math.max(start, 1050));
