@@ -1,0 +1,149 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { ArrowDownToLine, ArrowUpFromLine, CalendarDays, CalendarCheck2, ChevronLeft, ChevronRight, Clock3, Coffee, Check, CircleDollarSign, ClipboardList, Pencil, Plus, ShieldCheck, Trash2, UserRound, X, Loader2, Info } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useAccount } from "./account-provider";
+import { AccountDialog } from "./account-dialog";
+import { calculateDay, currency, formatMinutes, HOURLY_50, HOURLY_100, localDate, monthLabel, SALARY, type DayRecord, type DayType } from "@/lib/overtime";
+import { clearMonth, deleteDay, listDays, saveDay } from "@/lib/overtime.functions";
+
+export function OvertimeTracker() {
+  const { user, ready } = useAccount();
+  const [date, setDate] = useState("");
+  const [today, setToday] = useState("");
+  const [month, setMonth] = useState("");
+  const [arrival, setArrival] = useState("07:00");
+  const [departure, setDeparture] = useState("17:30");
+  const [type, setType] = useState<DayType>("auto");
+  const [filter, setFilter] = useState("todos");
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [confirmation, setConfirmation] = useState<{ kind: "day"; day: DayRecord } | { kind: "month"; month: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const fetchDays = useServerFn(listDays);
+  const persistDay = useServerFn(saveDay);
+  const removeDay = useServerFn(deleteDay);
+  const removeMonth = useServerFn(clearMonth);
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const current = localDate();
+    setDate(current); setToday(current); setMonth(current.slice(0, 7));
+  }, []);
+  const queryKey = ["overtime-days", user?.id, month];
+  const daysQuery = useQuery({
+    queryKey,
+    queryFn: () => fetchDays({ data: { month } }),
+    enabled: ready && Boolean(user) && Boolean(month),
+    staleTime: 30_000,
+    retry: 1,
+  });
+  const days = user ? (daysQuery.data ?? []) : [];
+  const calculated = days.map((day) => ({ ...day, result: calculateDay(day) }));
+  const total50 = calculated.filter((day) => day.result.rate === 50).reduce((total, day) => total + day.result.minutes, 0);
+  const total100 = calculated.filter((day) => day.result.rate === 100).reduce((total, day) => total + day.result.minutes, 0);
+  const value50 = total50 / 60 * HOURLY_50;
+  const value100 = total100 / 60 * HOURLY_100;
+  const visible = calculated.filter((day) => filter === "todos" || String(day.result.rate) === filter);
+  let preview = null;
+  try { if (date && arrival && departure) preview = calculateDay({ date, arrival, departure, type }); } catch { /* Validation is shown on submit. */ }
+  const busy = saving || deleting;
+  const loading = !ready || (Boolean(user) && daysQuery.isPending);
+  const hasExisting = days.some((day) => day.date === date);
+
+  function navigateMonth(delta: number) {
+    if (!month) return;
+    const next = new Date(`${month}-01T12:00:00`);
+    next.setMonth(next.getMonth() + delta);
+    setMonth(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`);
+    setFilter("todos");
+  }
+  function resetForm() { setDate(today); setArrival("07:00"); setDeparture("17:30"); setType("auto"); setEditing(false); setFormError(""); }
+  async function submit(event: FormEvent) {
+    event.preventDefault(); setFormError("");
+    if (!user) { setAccountOpen(true); return; }
+    try { calculateDay({ date, arrival, departure, type }); }
+    catch (error) { setFormError(error instanceof Error ? error.message : "Confira os horários."); return; }
+    setSaving(true);
+    try {
+      await persistDay({ data: { date, arrival, departure, type } });
+      const targetMonth = date.slice(0, 7);
+      setMonth(targetMonth); setFilter("todos"); setEditing(false);
+      await queryClient.invalidateQueries({ queryKey: ["overtime-days", user.id] });
+      toast.success("Dia salvo com sucesso!");
+    } catch (error) { setFormError(error instanceof Error ? error.message : "Não foi possível salvar."); }
+    finally { setSaving(false); }
+  }
+  function editDay(day: DayRecord) {
+    setDate(day.date); setArrival(day.arrival); setDeparture(day.departure); setType(day.type); setEditing(true); setFormError("");
+    document.getElementById("day-form")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
+  }
+  async function confirmDelete() {
+    if (!confirmation || !user) return;
+    setDeleting(true);
+    try {
+      if (confirmation.kind === "day") await removeDay({ data: { id: confirmation.day.id } });
+      else await removeMonth({ data: { month: confirmation.month } });
+      await queryClient.invalidateQueries({ queryKey: ["overtime-days", user.id] });
+      setConfirmation(null); resetForm(); toast.success("Lançamentos atualizados.");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível excluir."); }
+    finally { setDeleting(false); }
+  }
+
+  return <div className="app-shell">
+    <header className="topbar">
+      <div className="brand"><span className="brand-symbol"><Clock3 size={20} strokeWidth={2} /></span><span>MINHAS HORAS EXTRAS</span></div>
+      <Button variant="outline" className="account-button" onClick={() => setAccountOpen(true)}><UserRound />{user ? "Minha conta" : "Entrar"}</Button>
+    </header>
+    <main>
+      <div className="page-heading">
+        <div><p className="eyebrow">SEU TEMPO TEM VALOR</p><h1>Minhas horas extras</h1><div className="shift-meta"><span><Clock3 size={14} /> Turno 08:00 às 17:30</span><span><Coffee size={14} /> Almoço 1h30 · dias normais</span></div></div>
+        <div className="month-picker"><Button variant="ghost" size="icon" aria-label="Mês anterior" title="Mês anterior" onClick={() => navigateMonth(-1)}><ChevronLeft /></Button><strong>{month ? monthLabel(month) : "Mês atual"}</strong><Button variant="ghost" size="icon" aria-label="Próximo mês" title="Próximo mês" onClick={() => navigateMonth(1)}><ChevronRight /></Button></div>
+      </div>
+      <div className="dashboard-grid">
+        <section className="entry-form" id="day-form">
+          <h2 className="section-title"><Plus />{editing ? "Editar lançamento" : "Registrar dia"}</h2>
+          <form onSubmit={submit}>
+            <label className="field-label" htmlFor="work-date"><CalendarDays /> Data do trabalho</label>
+            <Input className="tracker-input" id="work-date" type="date" value={date} disabled={editing || busy} required onChange={(event) => setDate(event.target.value)} />
+            <div className="time-fields"><div><label className="field-label" htmlFor="arrival"><ArrowDownToLine /> Chegada</label><Input className="tracker-input" id="arrival" type="time" value={arrival} disabled={type === "folga" || busy} required onChange={(event) => setArrival(event.target.value)} /></div><div><label className="field-label" htmlFor="departure"><ArrowUpFromLine /> Saída</label><Input className="tracker-input" id="departure" type="time" value={departure} disabled={type === "folga" || busy} required onChange={(event) => setDeparture(event.target.value)} /></div></div>
+            <label className="field-label" htmlFor="day-type">Tipo do dia</label>
+            <select className="day-select" id="day-type" value={type} disabled={busy} onChange={(event) => setType(event.target.value as DayType)}><option value="auto">Automático · Semana 50% / Domingo 100%</option><option value="feriado">Feriado · 100%</option><option value="folga">Folga / Não trabalhei</option></select>
+            <div className="calculation-preview"><span>{preview?.rate === 100 ? "100% · sem desconto de almoço" : preview?.rate === 0 ? "Dia de folga" : "Prévia de horas extras · 50%"}</span><strong>{preview ? `${formatMinutes(preview.minutes)} · ${currency(preview.value)}` : "—"}</strong></div>
+            <Button className="save-button" type="submit" disabled={!ready || busy || !date}>{saving ? <Loader2 className="animate-spin" /> : <Check />}{saving ? "Salvando…" : editing || hasExisting ? "Atualizar dia" : "Salvar dia"}</Button>
+            {editing && <Button variant="ghost" className="w-full mt-2" onClick={resetForm} type="button"><X /> Cancelar edição</Button>}
+            {formError && <p className="error-text" role="alert">{formError}</p>}
+            <p className="form-note">{user ? "Seus lançamentos ficam salvos na sua conta." : "Entre na sua conta para guardar os lançamentos."}</p>
+          </form>
+        </section>
+        <section className="summary-section" aria-label="Resumo do mês">
+          <h2 className="section-title"><CircleDollarSign /> Resumo do mês</h2>
+          <div className="summary-grid">
+            <article className="summary-stat"><span className="rate-label"><i className="rate-dot" /> ADICIONAL 50%</span><h3>{loading ? "—" : formatMinutes(total50)}</h3><p>Segunda a sábado</p><strong>{loading ? "—" : currency(value50)}</strong></article>
+            <article className="summary-stat premium"><span className="rate-label"><i className="rate-dot" /> ADICIONAL 100%</span><h3>{loading ? "—" : formatMinutes(total100)}</h3><p>Domingos e feriados</p><strong>{loading ? "—" : currency(value100)}</strong></article>
+          </div>
+          <div className="total-earnings"><div><span>Total estimado a receber</span><strong data-testid="total-earnings">{loading ? "—" : currency(value50 + value100)}</strong></div><span className="earnings-icon"><CircleDollarSign size={25} /></span></div>
+          <p className="summary-footnote"><Info size={12} /> Salário base {currency(SALARY)} · Divisor 200h</p>
+        </section>
+      </div>
+      <section className="days-section">
+        <div className="days-heading"><h2 className="section-title"><ClipboardList /> Dias lançados <span className="count-badge">{days.length}</span></h2><span className="text-xs text-muted-foreground">{month ? monthLabel(month) : ""}</span></div>
+        <div className="filter-bar"><div className="filter-group" aria-label="Filtrar lançamentos">{[{ id: "todos", label: "Todos" }, { id: "50", label: "Só 50%" }, { id: "100", label: "Só 100%" }].map((item) => <Button key={item.id} variant={filter === item.id ? "secondary" : "ghost"} className="filter-button" aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>{item.label}</Button>)}</div><Button variant="ghost" size="icon" title="Limpar mês selecionado" aria-label="Limpar mês selecionado" disabled={busy || days.length === 0} onClick={() => setConfirmation({ kind: "month", month })}><Trash2 /></Button></div>
+        {loading ? <div className="empty-state"><Loader2 className="animate-spin" /><strong>Carregando seus dias…</strong></div> : daysQuery.isError && user ? <div className="empty-state"><strong>Não foi possível carregar seus dias.</strong><Button variant="outline" onClick={() => daysQuery.refetch()}>Tentar novamente</Button></div> : visible.length === 0 ? <div className="empty-state"><CalendarCheck2 /><strong>{filter !== "todos" ? "Nenhum dia com este adicional" : "Nenhum dia lançado neste mês"}</strong><p>{user ? "Seu próximo lançamento aparecerá aqui." : "Seus dias e valores, reunidos em um só lugar."}</p></div> : <div className="day-list">{visible.map((day) => <article className={`day-record ${day.result.rate === 100 ? "premium" : day.result.rate === 0 ? "off" : ""}`} key={day.id}>
+          <div><div className="record-date">{new Date(`${day.date}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}{day.date === today && <span className="today-badge">Hoje</span>}</div><div className="record-sub">{new Date(`${day.date}T12:00:00`).toLocaleDateString("pt-BR", { weekday: "long" })} · {day.result.rate === 0 ? "Folga" : day.type === "feriado" ? "Feriado · 100%" : `${day.result.rate}%`}</div></div>
+          <div className="record-hours">{day.result.rate === 0 ? "Não trabalhei" : `${day.arrival} → ${day.departure}`}<div className="record-sub">{formatMinutes(day.result.minutes)} extras</div></div>
+          <div className="record-value">{currency(day.result.value)}</div>
+          <div className="record-actions"><Button variant="ghost" size="icon" aria-label={`Editar ${day.date}`} title="Editar dia" disabled={busy} onClick={() => editDay(day)}><Pencil /></Button><Button variant="ghost" size="icon" aria-label={`Excluir ${day.date}`} title="Excluir dia" disabled={busy} onClick={() => setConfirmation({ kind: "day", day })}><Trash2 /></Button></div>
+        </article>)}</div>}
+      </section>
+    </main>
+    <footer className="app-footer"><span><ShieldCheck size={12} /> Seus registros são privados.</span><span>Hora 50%: {currency(HOURLY_50)} · Hora 100%: {currency(HOURLY_100)}</span></footer>
+    <AccountDialog open={accountOpen} onOpenChange={setAccountOpen} />
+    <Dialog open={Boolean(confirmation)} onOpenChange={(open) => { if (!open && !deleting) setConfirmation(null); }}><DialogContent className="account-modal"><DialogHeader><DialogTitle>{confirmation?.kind === "month" ? "Limpar este mês?" : "Excluir este dia?"}</DialogTitle><DialogDescription>{confirmation?.kind === "month" ? `Todos os seus lançamentos de ${monthLabel(confirmation.month)} serão excluídos.` : `O lançamento de ${confirmation?.kind === "day" ? new Date(`${confirmation.day.date}T12:00:00`).toLocaleDateString("pt-BR") : ""} será excluído.`} Essa ação não pode ser desfeita.</DialogDescription></DialogHeader><div className="confirmation-actions"><Button variant="outline" disabled={deleting} onClick={() => setConfirmation(null)}>Cancelar</Button><Button variant="destructive" disabled={deleting} onClick={confirmDelete}><Trash2 />{deleting ? "Excluindo…" : "Excluir"}</Button></div></DialogContent></Dialog>
+  </div>;
+}

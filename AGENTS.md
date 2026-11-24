@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application architecture
+- Keep overtime calculations in a pure shared module with concrete rule tests, so form previews and monthly totals use the same rules.
+- Store day entries in Lovable Cloud scoped to the authenticated owner; protected server functions validate input and RLS enforces private access.
+- Keep the dashboard at `/` with inline account access, so the primary screen is the usable tracker rather than a sign-in landing page.
