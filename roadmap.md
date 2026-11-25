@@ -1,4 +1,5 @@
 # Minhas Horas Extras
+- [ ] Ajustar os períodos mensais para fechamento dia 10 e verificar os limites e lançamentos.
 - [x] Não descontar almoço nos domingos e feriados trabalhados.
 - [x] Implementar cálculos e testes conforme o arquivo enviado.
 - [x] Criar registro, edição, exclusão, filtros e resumo mensal.

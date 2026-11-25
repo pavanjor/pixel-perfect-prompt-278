@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { calculateDay, HOURLY_50, HOURLY_100, SALARY } from "./overtime";
+import { calculateDay, closingMonth, monthBounds, HOURLY_50, HOURLY_100, SALARY } from "./overtime";
 
 const weekday = { date: "2026-11-23", arrival: "07:00", departure: "17:30", type: "auto" as const };
+describe("fechamento mensal no dia 10", () => {
+  it("inclui dia 10 e inicia o período no dia 11 anterior", () => {
+    expect(monthBounds("2026-11")).toEqual({ first: "2026-10-11", next: "2026-11-11" });
+    expect(closingMonth("2026-11-10")).toBe("2026-11");
+    expect(closingMonth("2026-11-11")).toBe("2026-12");
+    expect(closingMonth("2026-10-11")).toBe("2026-11");
+  });
+  it("mantém o fechamento ao mudar de ano e em fevereiro bissexto", () => {
+    expect(monthBounds("2027-01")).toEqual({ first: "2026-12-11", next: "2027-01-11" });
+    expect(closingMonth("2026-12-11")).toBe("2027-01");
+    expect(monthBounds("2028-03")).toEqual({ first: "2028-02-11", next: "2028-03-11" });
+    expect(closingMonth("2028-02-29")).toBe("2028-03");
+  });
+});
 describe("regras de horas extras do arquivo", () => {
   it("usa salário de R$ 2182,79 e divisor de 200 horas", () => {
     expect(SALARY).toBe(2182.79);

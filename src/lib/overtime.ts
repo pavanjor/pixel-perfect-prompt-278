@@ -46,8 +46,19 @@ export function localDate() {
 }
 export function monthBounds(month: string) {
   const [year = 2026, number = 1] = month.split("-").map(Number);
+  const previous = new Date(year, number - 2, 11);
+  return { first: `${previous.getFullYear()}-${String(previous.getMonth() + 1).padStart(2, "0")}-11`, next: `${month}-11` };
+}
+export function closingMonth(date: string) {
+  if (Number(date.slice(8, 10)) <= 10) return date.slice(0, 7);
+  const [year = 2026, number = 1] = date.split("-").map(Number);
   const next = new Date(year, number, 1);
-  return { first: `${month}-01`, next: `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-01` };
+  return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`;
+}
+export function periodLabel(month: string) {
+  const { first } = monthBounds(month);
+  const format = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
+  return `${format(first)} a ${format(`${month}-10`)}`;
 }
 export function monthLabel(month: string) {
   return new Date(`${month}-01T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
