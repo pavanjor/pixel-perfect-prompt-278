@@ -196,6 +196,8 @@
 .time-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 20px 0; }
 .time-fields > div { min-width: 0; }
 .day-select { appearance: auto; width: 100%; height: 51px; padding: 0 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); color: var(--foreground); font-size: 13px; color-scheme: dark; outline-color: var(--primary); }
+.saturday-setting { margin-top: 20px; }
+.settings-note { color: var(--muted-foreground); font-size: 11px; margin: 8px 0 0; }
 .calculation-preview { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted-foreground); font-size: 12px; margin-top: 18px; min-height: 26px; }
 .calculation-preview strong { color: var(--primary); font-size: 14px; }
 .save-button { width: 100%; height: 51px; font-size: 14px; font-weight: 800; margin-top: 15px; box-shadow: none; }

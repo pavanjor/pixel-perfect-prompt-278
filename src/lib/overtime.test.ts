@@ -13,8 +13,14 @@ describe("regras de horas extras do arquivo", () => {
     expect(calculateDay({ ...weekday, departure: "18:30" }).minutes).toBe(120);
     expect(calculateDay({ ...weekday, arrival: "08:00" }).minutes).toBe(0);
   });
-  it("considera sábado dia de descanso a 100% sem descontar almoço", () => {
-    expect(calculateDay({ ...weekday, date: "2026-11-21" })).toEqual({ minutes: 630, rate: 100, value: 10.5 * HOURLY_100 });
+  it("conta o sábado inteiro a 50% por padrão, sem descontar almoço", () => {
+    expect(calculateDay({ ...weekday, date: "2026-11-21" })).toEqual({ minutes: 630, rate: 50, value: 10.5 * HOURLY_50 });
+  });
+  it("permite configurar o sábado inteiro a 100%", () => {
+    expect(calculateDay({ ...weekday, date: "2026-11-21" }, { saturdayMode: "100" })).toEqual({ minutes: 630, rate: 100, value: 10.5 * HOURLY_100 });
+  });
+  it("permite não contabilizar o sábado", () => {
+    expect(calculateDay({ ...weekday, date: "2026-11-21" }, { saturdayMode: "none" })).toEqual({ minutes: 0, rate: 0, value: 0 });
   });
   it("considera sexta-feira expediente normal a 50%", () => {
     expect(calculateDay({ ...weekday, date: "2026-11-27" })).toEqual({ minutes: 60, rate: 50, value: HOURLY_50 });

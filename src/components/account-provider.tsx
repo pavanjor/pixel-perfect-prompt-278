@@ -16,8 +16,14 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         setUser(session?.user ?? null);
         setReady(true);
       }
-      if (event === "SIGNED_OUT") queryClient.removeQueries({ queryKey: ["overtime-days"] });
-      if (event === "SIGNED_IN" || event === "USER_UPDATED") void queryClient.invalidateQueries({ queryKey: ["overtime-days"] });
+      if (event === "SIGNED_OUT") {
+        queryClient.removeQueries({ queryKey: ["overtime-days"] });
+        queryClient.removeQueries({ queryKey: ["overtime-settings"] });
+      }
+      if (event === "SIGNED_IN" || event === "USER_UPDATED") {
+        void queryClient.invalidateQueries({ queryKey: ["overtime-days"] });
+        void queryClient.invalidateQueries({ queryKey: ["overtime-settings"] });
+      }
     });
     supabase.auth.getSession().then(({ data }) => {
       if (alive) { setUser(data.session?.user ?? null); setReady(true); }

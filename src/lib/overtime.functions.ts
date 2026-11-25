@@ -1,9 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { calculateDay, monthBounds, type DayRecord } from "./overtime";
+import { calculateDay, monthBounds, type DayRecord, type OvertimeSettings } from "./overtime";
 
 const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+const saturdayModeSchema = z.enum(["50", "100", "none"]);
 const daySchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((date) => {
     const parsed = new Date(`${date}T12:00:00Z`);
@@ -13,6 +14,25 @@ const daySchema = z.object({
   departure: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   type: z.enum(["auto", "feriado", "folga"]),
 });
+
+export const getSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<OvertimeSettings> => {
+    const { data, error } = await context.supabase.from("overtime_settings")
+      .select("saturday_mode").eq("user_id", context.userId).maybeSingle();
+    if (error) throw new Error("Não foi possível carregar a configuração de sábado.");
+    return { saturdayMode: saturdayModeSchema.parse(data?.saturday_mode ?? "50") };
+  });
+
+export const saveSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ saturdayMode: saturdayModeSchema }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.from("overtime_settings")
+      .upsert({ user_id: context.userId, saturday_mode: data.saturdayMode, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    if (error) throw new Error("Não foi possível salvar a configuração de sábado.");
+    return { success: true };
+  });
 
 export const listDays = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

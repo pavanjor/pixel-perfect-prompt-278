@@ -1,15 +1,15 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowDownToLine, ArrowUpFromLine, CalendarDays, CalendarCheck2, ChevronLeft, ChevronRight, Clock3, Coffee, Check, CircleDollarSign, ClipboardList, Pencil, Plus, ShieldCheck, Trash2, UserRound, X, Loader2, Info } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, CalendarDays, CalendarCheck2, ChevronLeft, ChevronRight, Clock3, Coffee, Check, Settings2, CircleDollarSign, ClipboardList, Pencil, Plus, ShieldCheck, Trash2, UserRound, X, Loader2, Info } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAccount } from "./account-provider";
 import { AccountDialog } from "./account-dialog";
-import { calculateDay, currency, formatMinutes, HOURLY_50, HOURLY_100, localDate, monthLabel, SALARY, type DayRecord, type DayType } from "@/lib/overtime";
-import { clearMonth, deleteDay, listDays, saveDay } from "@/lib/overtime.functions";
+import { calculateDay, currency, DEFAULT_SATURDAY_MODE, formatMinutes, HOURLY_50, HOURLY_100, localDate, monthLabel, SALARY, type DayRecord, type DayType, type SaturdayMode } from "@/lib/overtime";
+import { clearMonth, deleteDay, getSettings, listDays, saveDay, saveSettings } from "@/lib/overtime.functions";
 
 export function OvertimeTracker() {
   const { user, ready } = useAccount();
@@ -26,10 +26,13 @@ export function OvertimeTracker() {
   const [formError, setFormError] = useState("");
   const [confirmation, setConfirmation] = useState<{ kind: "day"; day: DayRecord } | { kind: "month"; month: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [settingsSaving, setSettingsSaving] = useState(false);
   const fetchDays = useServerFn(listDays);
   const persistDay = useServerFn(saveDay);
   const removeDay = useServerFn(deleteDay);
   const removeMonth = useServerFn(clearMonth);
+  const fetchSettings = useServerFn(getSettings);
+  const persistSettings = useServerFn(saveSettings);
   const queryClient = useQueryClient();
   useEffect(() => {
     const current = localDate();
@@ -43,18 +46,43 @@ export function OvertimeTracker() {
     staleTime: 30_000,
     retry: 1,
   });
+  const settingsKey = ["overtime-settings", user?.id] as const;
+  const settingsQuery = useQuery({
+    queryKey: settingsKey,
+    queryFn: () => fetchSettings(),
+    enabled: ready && Boolean(user),
+    staleTime: 30_000,
+    retry: 1,
+  });
+  const saturdayMode = user ? (settingsQuery.data?.saturdayMode ?? DEFAULT_SATURDAY_MODE) : DEFAULT_SATURDAY_MODE;
   const days = user ? (daysQuery.data ?? []) : [];
-  const calculated = days.map((day) => ({ ...day, result: calculateDay(day) }));
+  const calculated = days.map((day) => ({ ...day, result: calculateDay(day, { saturdayMode }) }));
   const total50 = calculated.filter((day) => day.result.rate === 50).reduce((total, day) => total + day.result.minutes, 0);
   const total100 = calculated.filter((day) => day.result.rate === 100).reduce((total, day) => total + day.result.minutes, 0);
   const value50 = total50 / 60 * HOURLY_50;
   const value100 = total100 / 60 * HOURLY_100;
   const visible = calculated.filter((day) => filter === "todos" || String(day.result.rate) === filter);
   let preview = null;
-  try { if (date && arrival && departure) preview = calculateDay({ date, arrival, departure, type }); } catch { /* Validation is shown on submit. */ }
+  try { if (date && arrival && departure) preview = calculateDay({ date, arrival, departure, type }, { saturdayMode }); } catch { /* Validation is shown on submit. */ }
   const busy = saving || deleting;
   const loading = !ready || (Boolean(user) && daysQuery.isPending);
   const hasExisting = days.some((day) => day.date === date);
+
+  async function changeSaturdayMode(mode: SaturdayMode) {
+    if (!user) { setAccountOpen(true); return; }
+    const previous = saturdayMode;
+    setSettingsSaving(true);
+    try {
+      await queryClient.cancelQueries({ queryKey: settingsKey });
+      queryClient.setQueryData(settingsKey, { saturdayMode: mode });
+      await persistSettings({ data: { saturdayMode: mode } });
+      await queryClient.invalidateQueries({ queryKey: settingsKey });
+      toast.success("Configuração de sábado atualizada.");
+    } catch (error) {
+      queryClient.setQueryData(settingsKey, { saturdayMode: previous });
+      toast.error(error instanceof Error ? error.message : "Não foi possível salvar a configuração.");
+    } finally { setSettingsSaving(false); }
+  }
 
   function navigateMonth(delta: number) {
     if (!month) return;
@@ -113,8 +141,9 @@ export function OvertimeTracker() {
             <Input className="tracker-input" id="work-date" type="date" value={date} disabled={editing || busy} required onChange={(event) => setDate(event.target.value)} />
             <div className="time-fields"><div><label className="field-label" htmlFor="arrival"><ArrowDownToLine /> Chegada</label><Input className="tracker-input" id="arrival" type="time" value={arrival} disabled={type === "folga" || busy} required onChange={(event) => setArrival(event.target.value)} /></div><div><label className="field-label" htmlFor="departure"><ArrowUpFromLine /> Saída</label><Input className="tracker-input" id="departure" type="time" value={departure} disabled={type === "folga" || busy} required onChange={(event) => setDeparture(event.target.value)} /></div></div>
             <label className="field-label" htmlFor="day-type">Tipo do dia</label>
-            <select className="day-select" id="day-type" value={type} disabled={busy} onChange={(event) => setType(event.target.value as DayType)}><option value="auto">Automático · Seg a Sex 50% / Sáb, Dom e feriado 100%</option><option value="feriado">Feriado · 100%</option><option value="folga">Folga / Não trabalhei</option></select>
-            <div className="calculation-preview"><span>{preview?.rate === 100 ? "100% · sem desconto de almoço" : preview?.rate === 0 ? "Dia de folga" : "Prévia de horas extras · 50%"}</span><strong>{preview ? `${formatMinutes(preview.minutes)} · ${currency(preview.value)}` : "—"}</strong></div>
+            <select className="day-select" id="day-type" value={type} disabled={busy} onChange={(event) => setType(event.target.value as DayType)}><option value="auto">Automático · Seg a Sex 50% / Dom e feriado 100%</option><option value="feriado">Feriado · 100%</option><option value="folga">Folga / Não trabalhei</option></select>
+            <div className="saturday-setting"><label className="field-label" htmlFor="saturday-mode"><Settings2 /> Sábado trabalhado</label><select className="day-select" id="saturday-mode" value={saturdayMode} disabled={!ready || !user || busy || settingsSaving || settingsQuery.isPending} onChange={(event) => void changeSaturdayMode(event.target.value as SaturdayMode)}><option value="50">Contar o dia inteiro a 50%</option><option value="100">Contar o dia inteiro a 100%</option><option value="none">Não contabilizar</option></select><p className="settings-note">{settingsSaving ? "Salvando configuração…" : settingsQuery.isError ? "Não foi possível carregar sua configuração." : user ? "A escolha vale para todos os sábados lançados." : "Entre na sua conta para alterar esta configuração."}</p></div>
+            <div className="calculation-preview"><span>{preview?.rate === 100 ? "100% · sem desconto de almoço" : preview?.rate === 0 ? (type === "folga" ? "Dia de folga" : "Sábado não contabilizado") : date && new Date(`${date}T12:00:00`).getDay() === 6 ? "Sábado · dia inteiro a 50%" : "Prévia de horas extras · 50%"}</span><strong>{preview ? `${formatMinutes(preview.minutes)} · ${currency(preview.value)}` : "—"}</strong></div>
             <Button className="save-button" type="submit" disabled={!ready || busy || !date}>{saving ? <Loader2 className="animate-spin" /> : <Check />}{saving ? "Salvando…" : editing || hasExisting ? "Atualizar dia" : "Salvar dia"}</Button>
             {editing && <Button variant="ghost" className="w-full mt-2" onClick={resetForm} type="button"><X /> Cancelar edição</Button>}
             {formError && <p className="error-text" role="alert">{formError}</p>}
@@ -124,8 +153,8 @@ export function OvertimeTracker() {
         <section className="summary-section" aria-label="Resumo do mês">
           <h2 className="section-title"><CircleDollarSign /> Resumo do mês</h2>
           <div className="summary-grid">
-            <article className="summary-stat"><span className="rate-label"><i className="rate-dot" /> ADICIONAL 50%</span><h3>{loading ? "—" : formatMinutes(total50)}</h3><p>Segunda a sexta</p><strong>{loading ? "—" : currency(value50)}</strong></article>
-            <article className="summary-stat premium"><span className="rate-label"><i className="rate-dot" /> ADICIONAL 100%</span><h3>{loading ? "—" : formatMinutes(total100)}</h3><p>Sábados, domingos e feriados</p><strong>{loading ? "—" : currency(value100)}</strong></article>
+            <article className="summary-stat"><span className="rate-label"><i className="rate-dot" /> ADICIONAL 50%</span><h3>{loading ? "—" : formatMinutes(total50)}</h3><p>{saturdayMode === "50" ? "Segunda a sexta e sábados" : "Segunda a sexta"}</p><strong>{loading ? "—" : currency(value50)}</strong></article>
+            <article className="summary-stat premium"><span className="rate-label"><i className="rate-dot" /> ADICIONAL 100%</span><h3>{loading ? "—" : formatMinutes(total100)}</h3><p>{saturdayMode === "100" ? "Sábados, domingos e feriados" : "Domingos e feriados"}</p><strong>{loading ? "—" : currency(value100)}</strong></article>
           </div>
           <div className="total-earnings"><div><span>Total estimado a receber</span><strong data-testid="total-earnings">{loading ? "—" : currency(value50 + value100)}</strong></div><span className="earnings-icon"><CircleDollarSign size={25} /></span></div>
           <p className="summary-footnote"><Info size={12} /> Salário base {currency(SALARY)} · Divisor 200h</p>
@@ -135,8 +164,8 @@ export function OvertimeTracker() {
         <div className="days-heading"><h2 className="section-title"><ClipboardList /> Dias lançados <span className="count-badge">{days.length}</span></h2><span className="text-xs text-muted-foreground">{month ? monthLabel(month) : ""}</span></div>
         <div className="filter-bar"><div className="filter-group" aria-label="Filtrar lançamentos">{[{ id: "todos", label: "Todos" }, { id: "50", label: "Só 50%" }, { id: "100", label: "Só 100%" }].map((item) => <Button key={item.id} variant={filter === item.id ? "secondary" : "ghost"} className="filter-button" aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>{item.label}</Button>)}</div><Button variant="ghost" size="icon" title="Limpar mês selecionado" aria-label="Limpar mês selecionado" disabled={busy || days.length === 0} onClick={() => setConfirmation({ kind: "month", month })}><Trash2 /></Button></div>
         {loading ? <div className="empty-state"><Loader2 className="animate-spin" /><strong>Carregando seus dias…</strong></div> : daysQuery.isError && user ? <div className="empty-state"><strong>Não foi possível carregar seus dias.</strong><Button variant="outline" onClick={() => daysQuery.refetch()}>Tentar novamente</Button></div> : visible.length === 0 ? <div className="empty-state"><CalendarCheck2 /><strong>{filter !== "todos" ? "Nenhum dia com este adicional" : "Nenhum dia lançado neste mês"}</strong><p>{user ? "Seu próximo lançamento aparecerá aqui." : "Seus dias e valores, reunidos em um só lugar."}</p></div> : <div className="day-list">{visible.map((day) => <article className={`day-record ${day.result.rate === 100 ? "premium" : day.result.rate === 0 ? "off" : ""}`} key={day.id}>
-          <div><div className="record-date">{new Date(`${day.date}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}{day.date === today && <span className="today-badge">Hoje</span>}</div><div className="record-sub">{new Date(`${day.date}T12:00:00`).toLocaleDateString("pt-BR", { weekday: "long" })} · {day.result.rate === 0 ? "Folga" : day.type === "feriado" ? "Feriado · 100%" : `${day.result.rate}%`}</div></div>
-          <div className="record-hours">{day.result.rate === 0 ? "Não trabalhei" : `${day.arrival} → ${day.departure}`}<div className="record-sub">{formatMinutes(day.result.minutes)} extras</div></div>
+          <div><div className="record-date">{new Date(`${day.date}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}{day.date === today && <span className="today-badge">Hoje</span>}</div><div className="record-sub">{new Date(`${day.date}T12:00:00`).toLocaleDateString("pt-BR", { weekday: "long" })} · {day.result.rate === 0 ? (day.type === "folga" ? "Folga" : "Sábado não contabilizado") : day.type === "feriado" ? "Feriado · 100%" : `${day.result.rate}%`}</div></div>
+          <div className="record-hours">{day.result.rate === 0 && day.type === "folga" ? "Não trabalhei" : `${day.arrival} → ${day.departure}`}<div className="record-sub">{day.result.rate === 0 && day.type !== "folga" ? "Não contabilizado" : `${formatMinutes(day.result.minutes)} extras`}</div></div>
           <div className="record-value">{currency(day.result.value)}</div>
           <div className="record-actions"><Button variant="ghost" size="icon" aria-label={`Editar ${day.date}`} title="Editar dia" disabled={busy} onClick={() => editDay(day)}><Pencil /></Button><Button variant="ghost" size="icon" aria-label={`Excluir ${day.date}`} title="Excluir dia" disabled={busy} onClick={() => setConfirmation({ kind: "day", day })}><Trash2 /></Button></div>
         </article>)}</div>}

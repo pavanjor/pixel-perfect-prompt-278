@@ -4,4 +4,6 @@
 - [x] Criar registro, edição, exclusão, filtros e resumo mensal.
 - [x] Guardar lançamentos privados com Lovable Cloud e acesso por conta.
 - [x] Verificar cálculos, filtros, meses e apresentação no celular e computador.
-- [ ] Verificar salvar, editar e excluir com uma conta conectada — depende de acesso autorizado; criação de conta temporária não autorizada.
+- [x] Adicionar configuração por conta para sábado a 50% (padrão), 100% ou não contabilizado.
+- [x] Verificar cálculos, persistência e apresentação das três opções de sábado.
+- [x] Verificar salvar, editar e excluir com a conta autorizada, usando e removendo um registro temporário.

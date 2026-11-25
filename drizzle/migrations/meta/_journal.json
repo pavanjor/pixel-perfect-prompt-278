@@ -8,6 +8,13 @@
       "when": 1795481454186,
       "tag": "0000_create_overtime_days",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795565106448,
+      "tag": "0001_add_overtime_settings",
+      "breakpoints": true
     }
   ]
 }
