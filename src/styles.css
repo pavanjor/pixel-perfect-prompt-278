@@ -83,6 +83,9 @@
 
 :root {
   --radius: 0.5rem;
+  --print-paper: oklch(1 0 0);
+  --print-ink: oklch(0.2 0 0);
+  --print-rule: oklch(0.75 0 0);
   --background: oklch(0.19 0.025 260);
   --foreground: oklch(0.96 0.006 255);
   --card: oklch(0.24 0.026 260);
@@ -244,6 +247,23 @@
 .provider-button { width: 100%; height: 44px; }
 .confirmation-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 8px; }
 .error-text { color: var(--destructive); font-size: 12px; margin-top: 12px; }
+.print-report { display: none; }
+@media print {
+  @page { size: A4; margin: 15mm; }
+  body { background: var(--print-paper); color: var(--print-ink); }
+  .app-shell { max-width: none; padding: 0; margin: 0; }
+  .app-shell > :not(.print-report), [role="dialog"], .bg-overlay, [data-slot="dialog-overlay"], [data-sonner-toaster] { display: none !important; }
+  .print-report { display: block; font-size: 10pt; color: var(--print-ink); }
+  .print-report h1 { font-size: 20pt; font-weight: 800; margin-bottom: 8pt; }
+  .print-report h2 { font-size: 14pt; font-weight: 700; margin-bottom: 8pt; text-transform: capitalize; }
+  .print-report p { margin: 6pt 0; }
+  .print-report table { width: 100%; border-collapse: collapse; margin-top: 16pt; }
+  .print-report th, .print-report td { border-bottom: 1px solid var(--print-rule); padding: 8pt 4pt; text-align: left; }
+  .print-report th:last-child, .print-report td:last-child { text-align: right; white-space: nowrap; }
+  .print-report thead { display: table-header-group; }
+  .print-report tr, .print-totals { break-inside: avoid; }
+  .print-totals { margin-top: 18pt; border-top: 2px solid var(--print-ink); padding-top: 8pt; }
+}
 @media (max-width: 700px) {
   .app-shell { padding: 0 20px 24px; }
   .topbar { height: 66px; }

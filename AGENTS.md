@@ -34,3 +34,4 @@ use the editor.
 - Store day entries in Lovable Cloud scoped to the authenticated owner; protected server functions validate input and RLS enforces private access.
 - Keep the dashboard at `/` with inline account access, so the primary screen is the usable tracker rather than a sign-in landing page.
 - Keep closing-period boundaries and date-to-period selection in the shared overtime module so reads, totals, saves and period deletion use the same interval.
+- Render the print report from the selected period's complete authenticated records using shared calculations; print styles exclude controls and account dialogs to keep the output focused on history.

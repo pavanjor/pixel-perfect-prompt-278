@@ -1,13 +1,14 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowDownToLine, ArrowUpFromLine, CalendarDays, CalendarCheck2, ChevronLeft, ChevronRight, Clock3, Coffee, Check, Settings2, CircleDollarSign, ClipboardList, Pencil, Plus, ShieldCheck, Trash2, UserRound, X, Loader2, Info } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, CalendarDays, CalendarCheck2, ChevronLeft, ChevronRight, Clock3, Coffee, Check, Settings2, CircleDollarSign, ClipboardList, Pencil, Plus, Printer, ShieldCheck, Trash2, UserRound, X, Loader2, Info } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAccount } from "./account-provider";
 import { AccountDialog } from "./account-dialog";
+import { OvertimeReport } from "./overtime-report";
 import { calculateDay, closingMonth, currency, DEFAULT_SATURDAY_MODE, formatMinutes, HOURLY_50, HOURLY_100, localDate, monthLabel, periodLabel, SALARY, type DayRecord, type DayType, type SaturdayMode } from "@/lib/overtime";
 import { clearMonth, deleteDay, getSettings, listDays, saveDay, saveSettings } from "@/lib/overtime.functions";
 
@@ -21,6 +22,7 @@ export function OvertimeTracker() {
   const [type, setType] = useState<DayType>("auto");
   const [filter, setFilter] = useState("todos");
   const [accountOpen, setAccountOpen] = useState(false);
+  const [printOpen, setPrintOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
@@ -162,7 +164,7 @@ export function OvertimeTracker() {
       </div>
       <section className="days-section">
         <div className="days-heading"><h2 className="section-title"><ClipboardList /> Dias lançados <span className="count-badge">{days.length}</span></h2><span className="text-xs text-right text-muted-foreground">{month ? periodLabel(month) : ""}</span></div>
-        <div className="filter-bar"><div className="filter-group" aria-label="Filtrar lançamentos">{[{ id: "todos", label: "Todos" }, { id: "50", label: "Só 50%" }, { id: "100", label: "Só 100%" }].map((item) => <Button key={item.id} variant={filter === item.id ? "secondary" : "ghost"} className="filter-button" aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>{item.label}</Button>)}</div><Button variant="ghost" size="icon" title="Limpar mês selecionado" aria-label="Limpar mês selecionado" disabled={busy || days.length === 0} onClick={() => setConfirmation({ kind: "month", month })}><Trash2 /></Button></div>
+        <div className="filter-bar"><div className="filter-group" aria-label="Filtrar lançamentos">{[{ id: "todos", label: "Todos" }, { id: "50", label: "Só 50%" }, { id: "100", label: "Só 100%" }].map((item) => <Button key={item.id} variant={filter === item.id ? "secondary" : "ghost"} className="filter-button" aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>{item.label}</Button>)}</div><div className="flex items-center gap-1"><Button variant="ghost" size="icon" title="Imprimir histórico" aria-label="Imprimir histórico" disabled={!ready || busy || !month} onClick={() => { if (!user) { setAccountOpen(true); return; } setPrintOpen(true); }}><Printer /></Button><Button variant="ghost" size="icon" title="Limpar mês selecionado" aria-label="Limpar mês selecionado" disabled={busy || days.length === 0} onClick={() => setConfirmation({ kind: "month", month })}><Trash2 /></Button></div></div>
         {loading ? <div className="empty-state"><Loader2 className="animate-spin" /><strong>Carregando seus dias…</strong></div> : daysQuery.isError && user ? <div className="empty-state"><strong>Não foi possível carregar seus dias.</strong><Button variant="outline" onClick={() => daysQuery.refetch()}>Tentar novamente</Button></div> : visible.length === 0 ? <div className="empty-state"><CalendarCheck2 /><strong>{filter !== "todos" ? "Nenhum dia com este adicional" : "Nenhum dia lançado neste mês"}</strong><p>{user ? "Seu próximo lançamento aparecerá aqui." : "Seus dias e valores, reunidos em um só lugar."}</p></div> : <div className="day-list">{visible.map((day) => <article className={`day-record ${day.result.rate === 100 ? "premium" : day.result.rate === 0 ? "off" : ""}`} key={day.id}>
           <div><div className="record-date">{new Date(`${day.date}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}{day.date === today && <span className="today-badge">Hoje</span>}</div><div className="record-sub">{new Date(`${day.date}T12:00:00`).toLocaleDateString("pt-BR", { weekday: "long" })} · {day.result.rate === 0 ? (day.type === "folga" ? "Folga" : "Sábado não contabilizado") : day.type === "feriado" ? "Feriado · 100%" : `${day.result.rate}%`}</div></div>
           <div className="record-hours">{day.result.rate === 0 && day.type === "folga" ? "Não trabalhei" : `${day.arrival} → ${day.departure}`}<div className="record-sub">{day.result.rate === 0 && day.type !== "folga" ? "Não contabilizado" : `${formatMinutes(day.result.minutes)} extras`}</div></div>
@@ -173,6 +175,8 @@ export function OvertimeTracker() {
     </main>
     <footer className="app-footer"><span><ShieldCheck size={12} /> Seus registros são privados.</span><span>Hora 50%: {currency(HOURLY_50)} · Hora 100%: {currency(HOURLY_100)}</span></footer>
     <AccountDialog open={accountOpen} onOpenChange={setAccountOpen} />
+    <Dialog open={printOpen} onOpenChange={setPrintOpen}><DialogContent className="account-modal"><DialogHeader><DialogTitle>Imprimir histórico</DialogTitle><DialogDescription>Histórico completo do período selecionado.</DialogDescription></DialogHeader><div><label className="field-label" htmlFor="print-month">Mês de fechamento</label><Input id="print-month" type="month" className="tracker-input" value={month} onChange={(event) => { if (event.target.value) { setMonth(event.target.value); setFilter("todos"); } }} /><p className="settings-note">{month ? periodLabel(month) : ""}</p></div><p className="text-sm text-muted-foreground">{daysQuery.isFetching || settingsQuery.isFetching ? "Carregando histórico…" : daysQuery.isError || settingsQuery.isError ? "Não foi possível carregar o histórico." : `${days.length} dias lançados · ${currency(value50 + value100)}`}</p><Button disabled={!user || !month || daysQuery.isFetching || daysQuery.isPending || daysQuery.isError || settingsQuery.isFetching || settingsQuery.isPending || settingsQuery.isError || settingsSaving} onClick={() => window.print()}><Printer /> Imprimir</Button></DialogContent></Dialog>
+    <OvertimeReport month={month} days={days} saturdayMode={saturdayMode} />
     <Dialog open={Boolean(confirmation)} onOpenChange={(open) => { if (!open && !deleting) setConfirmation(null); }}><DialogContent className="account-modal"><DialogHeader><DialogTitle>{confirmation?.kind === "month" ? "Limpar este período?" : "Excluir este dia?"}</DialogTitle><DialogDescription>{confirmation?.kind === "month" ? `Todos os seus lançamentos de ${periodLabel(confirmation.month)} serão excluídos.` : `O lançamento de ${confirmation?.kind === "day" ? new Date(`${confirmation.day.date}T12:00:00`).toLocaleDateString("pt-BR") : ""} será excluído.`} Essa ação não pode ser desfeita.</DialogDescription></DialogHeader><div className="confirmation-actions"><Button variant="outline" disabled={deleting} onClick={() => setConfirmation(null)}>Cancelar</Button><Button variant="destructive" disabled={deleting} onClick={confirmDelete}><Trash2 />{deleting ? "Excluindo…" : "Excluir"}</Button></div></DialogContent></Dialog>
   </div>;
 }
