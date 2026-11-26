@@ -35,3 +35,4 @@ use the editor.
 - Keep the dashboard at `/` with inline account access, so the primary screen is the usable tracker rather than a sign-in landing page.
 - Keep closing-period boundaries and date-to-period selection in the shared overtime module so reads, totals, saves and period deletion use the same interval.
 - Render the print report from the selected period's complete authenticated records using shared calculations; print styles exclude controls and account dialogs to keep the output focused on history.
+- Generate PDF files from authenticated period data with pdf-lib, preparing blobs before the download click so mobile sharing keeps user activation and long reports paginate on row boundaries.
