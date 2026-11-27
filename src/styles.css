@@ -198,6 +198,20 @@
 .tracker-input { height: 51px; border-radius: 8px; padding: 0 15px; background: var(--surface); font-size: 16px; font-weight: 600; color-scheme: dark; min-width: 0; }
 .time-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 20px 0; }
 .time-fields > div { min-width: 0; }
+.time-mode { display: flex; gap: 2px; margin-top: 8px; }
+.time-mode > * { flex: 1; padding: 0 6px; font-size: 11px; min-width: 0; }
+.summary-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 18px; }
+.summary-heading .section-title { margin-bottom: 0; }
+.salary-section { border-top: 1px solid var(--border); margin-top: 25px; padding-top: 22px; }
+.salary-lines { display: grid; gap: 14px; font-size: 12px; }
+.salary-lines > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.salary-lines dt { color: var(--muted-foreground); }
+.salary-lines dd { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.salary-lines .salary-deduction { color: var(--destructive); }
+.salary-lines .salary-addition { color: var(--bonus); }
+.salary-total { border-top: 1px solid var(--border); margin-top: 18px; padding-top: 18px; }
+.salary-total span { color: var(--muted-foreground); font-size: 12px; }
+.salary-total strong { display: block; margin-top: 5px; color: var(--primary); font-size: 28px; font-weight: 800; }
 .day-select { appearance: auto; width: 100%; height: 51px; padding: 0 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); color: var(--foreground); font-size: 13px; color-scheme: dark; outline-color: var(--primary); }
 .saturday-setting { margin-top: 20px; }
 .settings-note { color: var(--muted-foreground); font-size: 11px; margin: 8px 0 0; }

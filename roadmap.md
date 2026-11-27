@@ -10,3 +10,7 @@
 - [x] Adicionar configuração por conta para sábado a 50% (padrão), 100% ou não contabilizado.
 - [x] Verificar cálculos, persistência e apresentação das três opções de sábado.
 - [x] Verificar salvar, editar e excluir com a conta autorizada, usando e removendo um registro temporário.
+- [x] Adicionar olhos independentes para valores de horas extras e salário.
+- [x] Adicionar entrada pelo relógio do celular e saída padrão às 17:20, com ajustes manuais.
+- [x] Separar salário base, Previdência de 14%, Periculosidade de 30% e horas extras; testar o total.
+- [x] Conferir os controles e cálculos com a conta autorizada no celular e computador.

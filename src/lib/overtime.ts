@@ -1,4 +1,14 @@
 export const SALARY = 2182.79;
+export const DEFAULT_DEPARTURE = "17:20";
+export function calculateSalary(overtime: number) {
+  const base = SALARY;
+  const socialSecurity = base * 0.14;
+  const hazardPay = base * 0.30;
+  return { base, socialSecurity, hazardPay, overtime, total: base - socialSecurity + hazardPay + overtime };
+}
+export function localTime(now = new Date()) {
+  return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+}
 export const HOURLY_50 = (SALARY / 200) * 1.5;
 export const HOURLY_100 = (SALARY / 200) * 2;
 export const HOLIDAYS = ["2026-01-01", "2026-02-16", "2026-02-17", "2026-04-03", "2026-04-21", "2026-05-01", "2026-06-04", "2026-09-07", "2026-11-02", "2026-11-15", "2026-11-20", "2026-12-25"];
@@ -31,7 +41,7 @@ export function calculateDay(day: DayInput, options: { saturdayMode?: SaturdayMo
     const rate = mode === "100" ? 100 : 50;
     return { minutes: overtime, rate, value: (overtime / 60) * (rate === 100 ? HOURLY_100 : HOURLY_50) };
   }
-  const overtime = Math.max(0, Math.min(end, 480) - start) + Math.max(0, end - Math.max(start, 1050));
+  const overtime = Math.max(0, Math.min(end, 480) - start) + Math.max(0, end - Math.max(start, 1040));
   return { minutes: overtime, rate: 50, value: (overtime / 60) * HOURLY_50 };
 }
 export function formatMinutes(value: number) {

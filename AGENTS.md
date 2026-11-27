@@ -31,6 +31,8 @@ use the editor.
 
 ## Application architecture
 - Keep overtime calculations in a pure shared module with concrete rule tests, so form previews and monthly totals use the same rules.
+- Keep salary deductions and additions in the shared calculation module; independent screen visibility controls mask monetary values without changing records or exported reports.
+- Capture automatic arrival from the device clock on initialization or explicit selection, never on a timer; editing saved entries switches to manual times to preserve the record.
 - Store day entries in Lovable Cloud scoped to the authenticated owner; protected server functions validate input and RLS enforces private access.
 - Keep the dashboard at `/` with inline account access, so the primary screen is the usable tracker rather than a sign-in landing page.
 - Keep closing-period boundaries and date-to-period selection in the shared overtime module so reads, totals, saves and period deletion use the same interval.

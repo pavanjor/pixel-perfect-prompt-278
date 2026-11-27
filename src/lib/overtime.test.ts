@@ -1,7 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { calculateDay, closingMonth, monthBounds, HOURLY_50, HOURLY_100, SALARY } from "./overtime";
+import { calculateDay, calculateSalary, DEFAULT_DEPARTURE, localTime, closingMonth, monthBounds, HOURLY_50, HOURLY_100, SALARY } from "./overtime";
 
-const weekday = { date: "2026-11-23", arrival: "07:00", departure: "17:30", type: "auto" as const };
+const weekday = { date: "2026-11-23", arrival: "07:00", departure: "17:20", type: "auto" as const };
+describe("horários e composição do salário", () => {
+  it("usa saída padrão às 17:20 e permite saída manual", () => {
+    expect(DEFAULT_DEPARTURE).toBe("17:20");
+    expect(calculateDay({ ...weekday, arrival: "08:00", departure: DEFAULT_DEPARTURE }).minutes).toBe(0);
+    expect(calculateDay({ ...weekday, arrival: "08:00", departure: "17:30" }).minutes).toBe(10);
+  });
+  it("captura hora e minuto do relógio local", () => {
+    expect(localTime(new Date(2026, 10, 27, 7, 5))).toBe("07:05");
+  });
+  it("desconta Previdência de 14% somente do salário base", () => {
+    expect(calculateSalary(500).socialSecurity).toBeCloseTo(305.5906);
+    expect(calculateSalary(0).socialSecurity).toBeCloseTo(305.5906);
+  });
+  it("acrescenta Periculosidade de 30% somente do salário base", () => {
+    expect(calculateSalary(500).hazardPay).toBeCloseTo(654.837);
+    expect(calculateSalary(0).hazardPay).toBeCloseTo(654.837);
+  });
+  it("soma salário menos Previdência mais Periculosidade e horas extras separadas", () => {
+    const result = calculateSalary(500);
+    expect(result.base).toBe(2182.79);
+    expect(result.overtime).toBe(500);
+    expect(result.total).toBeCloseTo(3032.0364);
+  });
+});
 describe("fechamento mensal no dia 10", () => {
   it("inclui dia 10 e inicia o período no dia 11 anterior", () => {
     expect(monthBounds("2026-11")).toEqual({ first: "2026-10-11", next: "2026-11-11" });
@@ -22,16 +46,16 @@ describe("regras de horas extras do arquivo", () => {
     expect(HOURLY_50).toBeCloseTo(16.370925);
     expect(HOURLY_100).toBeCloseTo(21.8279);
   });
-  it("considera chegada antes das 08h e saída depois das 17h30 a 50%", () => {
+  it("considera chegada antes das 08h e saída depois das 17h20 a 50%", () => {
     expect(calculateDay(weekday)).toEqual({ minutes: 60, rate: 50, value: HOURLY_50 });
-    expect(calculateDay({ ...weekday, departure: "18:30" }).minutes).toBe(120);
+    expect(calculateDay({ ...weekday, departure: "18:30" }).minutes).toBe(130);
     expect(calculateDay({ ...weekday, arrival: "08:00" }).minutes).toBe(0);
   });
   it("conta o sábado inteiro a 50% por padrão, sem descontar almoço", () => {
-    expect(calculateDay({ ...weekday, date: "2026-11-21" })).toEqual({ minutes: 630, rate: 50, value: 10.5 * HOURLY_50 });
+    expect(calculateDay({ ...weekday, date: "2026-11-21" })).toEqual({ minutes: 620, rate: 50, value: (620 / 60) * HOURLY_50 });
   });
   it("permite configurar o sábado inteiro a 100%", () => {
-    expect(calculateDay({ ...weekday, date: "2026-11-21" }, { saturdayMode: "100" })).toEqual({ minutes: 630, rate: 100, value: 10.5 * HOURLY_100 });
+    expect(calculateDay({ ...weekday, date: "2026-11-21" }, { saturdayMode: "100" })).toEqual({ minutes: 620, rate: 100, value: (620 / 60) * HOURLY_100 });
   });
   it("permite não contabilizar o sábado", () => {
     expect(calculateDay({ ...weekday, date: "2026-11-21" }, { saturdayMode: "none" })).toEqual({ minutes: 0, rate: 0, value: 0 });
@@ -40,15 +64,15 @@ describe("regras de horas extras do arquivo", () => {
     expect(calculateDay({ ...weekday, date: "2026-11-27" })).toEqual({ minutes: 60, rate: 50, value: HOURLY_50 });
   });
   it("considera domingo a 100% sem descontar almoço", () => {
-    expect(calculateDay({ ...weekday, date: "2026-11-22" })).toEqual({ minutes: 630, rate: 100, value: 10.5 * HOURLY_100 });
+    expect(calculateDay({ ...weekday, date: "2026-11-22" })).toEqual({ minutes: 620, rate: 100, value: (620 / 60) * HOURLY_100 });
   });
   it("reconhece os feriados de 2026 do arquivo e feriado manual", () => {
     expect(calculateDay({ ...weekday, date: "2026-11-20" }).rate).toBe(100);
     expect(calculateDay({ ...weekday, type: "feriado" }).rate).toBe(100);
   });
   it("não desconta almoço em feriado automático ou manual", () => {
-    expect(calculateDay({ ...weekday, date: "2026-11-20" }).minutes).toBe(630);
-    expect(calculateDay({ ...weekday, type: "feriado" }).minutes).toBe(630);
+    expect(calculateDay({ ...weekday, date: "2026-11-20" }).minutes).toBe(620);
+    expect(calculateDay({ ...weekday, type: "feriado" }).minutes).toBe(620);
   });
   it("não gera horas ou valor para folga", () => {
     expect(calculateDay({ ...weekday, type: "folga" })).toEqual({ minutes: 0, rate: 0, value: 0 });
