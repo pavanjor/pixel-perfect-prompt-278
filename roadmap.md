@@ -14,3 +14,4 @@
 - [x] Adicionar entrada pelo relógio do celular e saída padrão às 17:20, com ajustes manuais.
 - [x] Separar salário base, Previdência de 14%, Periculosidade de 30% e horas extras; testar o total.
 - [x] Conferir os controles e cálculos com a conta autorizada no celular e computador.
+- [x] Descontar auxílio alimentação de R$ 60,00 do salário base e testar o total.

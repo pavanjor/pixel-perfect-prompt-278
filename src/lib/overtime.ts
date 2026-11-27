@@ -1,10 +1,12 @@
 export const SALARY = 2182.79;
 export const DEFAULT_DEPARTURE = "17:20";
+export const FOOD_ALLOWANCE_DEDUCTION = 60;
 export function calculateSalary(overtime: number) {
   const base = SALARY;
   const socialSecurity = base * 0.14;
   const hazardPay = base * 0.30;
-  return { base, socialSecurity, hazardPay, overtime, total: base - socialSecurity + hazardPay + overtime };
+  const foodAllowance = FOOD_ALLOWANCE_DEDUCTION;
+  return { base, socialSecurity, hazardPay, foodAllowance, overtime, total: base - socialSecurity + hazardPay - foodAllowance + overtime };
 }
 export function localTime(now = new Date()) {
   return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;

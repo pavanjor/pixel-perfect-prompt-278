@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateDay, calculateSalary, DEFAULT_DEPARTURE, localTime, closingMonth, monthBounds, HOURLY_50, HOURLY_100, SALARY } from "./overtime";
+import { calculateDay, calculateSalary, DEFAULT_DEPARTURE, FOOD_ALLOWANCE_DEDUCTION, localTime, closingMonth, monthBounds, HOURLY_50, HOURLY_100, SALARY } from "./overtime";
 
 const weekday = { date: "2026-11-23", arrival: "07:00", departure: "17:20", type: "auto" as const };
 describe("horários e composição do salário", () => {
@@ -19,11 +19,16 @@ describe("horários e composição do salário", () => {
     expect(calculateSalary(500).hazardPay).toBeCloseTo(654.837);
     expect(calculateSalary(0).hazardPay).toBeCloseTo(654.837);
   });
-  it("soma salário menos Previdência mais Periculosidade e horas extras separadas", () => {
+  it("desconta auxílio alimentação de R$ 60,00 do salário base", () => {
+    expect(FOOD_ALLOWANCE_DEDUCTION).toBe(60);
+    expect(calculateSalary(0).foodAllowance).toBe(60);
+    expect(calculateSalary(0).total).toBeCloseTo(2472.0364);
+  });
+  it("soma salário menos Previdência, menos auxílio alimentação, mais Periculosidade e horas extras separadas", () => {
     const result = calculateSalary(500);
     expect(result.base).toBe(2182.79);
     expect(result.overtime).toBe(500);
-    expect(result.total).toBeCloseTo(3032.0364);
+    expect(result.total).toBeCloseTo(2972.0364);
   });
 });
 describe("fechamento mensal no dia 10", () => {
