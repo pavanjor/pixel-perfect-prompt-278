@@ -1,0 +1,1 @@
+ALTER TABLE public.overtime_settings ADD COLUMN closing_day INTEGER NOT NULL DEFAULT 10 CHECK (closing_day BETWEEN 1 AND 28);

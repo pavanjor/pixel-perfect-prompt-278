@@ -46,18 +46,21 @@ export type Database = {
       }
       overtime_settings: {
         Row: {
+          closing_day: number
           created_at: string
           saturday_mode: string
           updated_at: string
           user_id: string
         }
         Insert: {
+          closing_day?: number
           created_at?: string
           saturday_mode?: string
           updated_at?: string
           user_id: string
         }
         Update: {
+          closing_day?: number
           created_at?: string
           saturday_mode?: string
           updated_at?: string

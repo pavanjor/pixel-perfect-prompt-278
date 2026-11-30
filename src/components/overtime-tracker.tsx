@@ -10,7 +10,7 @@ import { useAccount } from "./account-provider";
 import { AccountDialog } from "./account-dialog";
 import { OvertimeReport } from "./overtime-report";
 import { deliverFile } from "@/lib/download-file";
-import { calculateDay, calculateSalary, DEFAULT_DEPARTURE, closingMonth, currency, DEFAULT_SATURDAY_MODE, formatMinutes, HOURLY_50, HOURLY_100, localDate, localTime, monthLabel, periodLabel, type DayRecord, type DayType, type SaturdayMode } from "@/lib/overtime";
+import { calculateDay, calculateSalary, DEFAULT_DEPARTURE, closingMonth, currency, DEFAULT_SATURDAY_MODE, DEFAULT_CLOSING_DAY, formatMinutes, HOURLY_50, HOURLY_100, localDate, localTime, monthLabel, periodLabel, type DayRecord, type DayType, type SaturdayMode } from "@/lib/overtime";
 import { clearMonth, deleteDay, getSettings, listDays, saveDay, saveSettings } from "@/lib/overtime.functions";
 
 export function OvertimeTracker() {
@@ -45,16 +45,8 @@ export function OvertimeTracker() {
   const queryClient = useQueryClient();
   useEffect(() => {
     const current = localDate();
-    setDate(current); setToday(current); setMonth(closingMonth(current)); setArrival(localTime());
+    setDate(current); setToday(current); setMonth(closingMonth(current, DEFAULT_CLOSING_DAY)); setArrival(localTime());
   }, []);
-  const queryKey = ["overtime-days", user?.id, month];
-  const daysQuery = useQuery({
-    queryKey,
-    queryFn: () => fetchDays({ data: { month } }),
-    enabled: ready && Boolean(user) && Boolean(month),
-    staleTime: 30_000,
-    retry: 1,
-  });
   const settingsKey = ["overtime-settings", user?.id] as const;
   const settingsQuery = useQuery({
     queryKey: settingsKey,
@@ -63,6 +55,16 @@ export function OvertimeTracker() {
     staleTime: 30_000,
     retry: 1,
   });
+  const closingDay = user ? (settingsQuery.data?.closingDay ?? DEFAULT_CLOSING_DAY) : DEFAULT_CLOSING_DAY;
+  const queryKey = ["overtime-days", user?.id, month, closingDay];
+  const daysQuery = useQuery({
+    queryKey,
+    queryFn: () => fetchDays({ data: { month, closingDay } }),
+    enabled: ready && Boolean(user) && Boolean(month) && (!user || settingsQuery.isSuccess),
+    staleTime: 30_000,
+    retry: 1,
+  });
+  useEffect(() => { if (today) setMonth(closingMonth(today, closingDay)); }, [today, closingDay]);
   const saturdayMode = user ? (settingsQuery.data?.saturdayMode ?? DEFAULT_SATURDAY_MODE) : DEFAULT_SATURDAY_MODE;
   const days = user ? (daysQuery.data ?? []) : [];
   const calculated = days.map((day) => ({ ...day, result: calculateDay(day, { saturdayMode }) }));
@@ -86,24 +88,29 @@ export function OvertimeTracker() {
     setPdf(null); setPdfError(false);
     if (!printOpen || !reportReady || !daysQuery.data) return;
     const records = daysQuery.data;
-    void import("@/lib/overtime-pdf").then(({ createOvertimePdf }) => createOvertimePdf(month, records, saturdayMode)).then((blob) => {
+    void import("@/lib/overtime-pdf").then(({ createOvertimePdf }) => createOvertimePdf(month, records, saturdayMode, closingDay)).then((blob) => {
       if (!cancelled) setPdf({ blob, month, days: records, mode: saturdayMode });
     }).catch(() => { if (!cancelled) setPdfError(true); });
     return () => { cancelled = true; };
-  }, [printOpen, reportReady, month, daysQuery.data, saturdayMode]);
+  }, [printOpen, reportReady, month, daysQuery.data, saturdayMode, closingDay]);
 
-  async function changeSaturdayMode(mode: SaturdayMode) {
+  async function changeSaturdayMode(mode: SaturdayMode) { await changeSettings({ saturdayMode: mode, closingDay }, "Configuração de sábado atualizada."); }
+  async function changeClosingDay(day: number) {
+    await changeSettings({ saturdayMode, closingDay: day }, "Fechamento do mês atualizado.");
+    if (today) setMonth(closingMonth(today, day));
+  }
+  async function changeSettings(next: { saturdayMode: SaturdayMode; closingDay: number }, message: string) {
     if (!user) { setAccountOpen(true); return; }
-    const previous = saturdayMode;
+    const previous = { saturdayMode, closingDay };
     setSettingsSaving(true);
     try {
       await queryClient.cancelQueries({ queryKey: settingsKey });
-      queryClient.setQueryData(settingsKey, { saturdayMode: mode });
-      await persistSettings({ data: { saturdayMode: mode } });
+      queryClient.setQueryData(settingsKey, next);
+      await persistSettings({ data: next });
       await queryClient.invalidateQueries({ queryKey: settingsKey });
-      toast.success("Configuração de sábado atualizada.");
+      toast.success(message);
     } catch (error) {
-      queryClient.setQueryData(settingsKey, { saturdayMode: previous });
+      queryClient.setQueryData(settingsKey, previous);
       toast.error(error instanceof Error ? error.message : "Não foi possível salvar a configuração.");
     } finally { setSettingsSaving(false); }
   }
@@ -124,7 +131,7 @@ export function OvertimeTracker() {
     setSaving(true);
     try {
       await persistDay({ data: { date, arrival, departure, type } });
-      const targetMonth = closingMonth(date);
+      const targetMonth = closingMonth(date, closingDay);
       setMonth(targetMonth); setFilter("todos"); setEditing(false);
       await queryClient.invalidateQueries({ queryKey: ["overtime-days", user.id] });
       toast.success("Dia salvo com sucesso!");
@@ -140,7 +147,7 @@ export function OvertimeTracker() {
     setDeleting(true);
     try {
       if (confirmation.kind === "day") await removeDay({ data: { id: confirmation.day.id } });
-      else await removeMonth({ data: { month: confirmation.month } });
+      else await removeMonth({ data: { month: confirmation.month, closingDay } });
       await queryClient.invalidateQueries({ queryKey: ["overtime-days", user.id] });
       setConfirmation(null); resetForm(); toast.success("Lançamentos atualizados.");
     } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível excluir."); }
@@ -155,7 +162,7 @@ export function OvertimeTracker() {
     <main>
       <div className="page-heading">
         <div><p className="eyebrow">SEU TEMPO TEM VALOR</p><h1>Minhas horas extras</h1><div className="shift-meta"><span><Clock3 size={14} /> Turno 08:00 às 17:20</span><span><Coffee size={14} /> Almoço 1h30 · seg a sex</span></div></div>
-         <div className="month-picker"><Button variant="ghost" size="icon" aria-label="Mês anterior" title="Mês anterior" onClick={() => navigateMonth(-1)}><ChevronLeft /></Button><div className="text-center"><strong>{month ? monthLabel(month) : "Mês atual"}</strong><span className="block text-xs text-muted-foreground">Fechamento dia 10</span></div><Button variant="ghost" size="icon" aria-label="Próximo mês" title="Próximo mês" onClick={() => navigateMonth(1)}><ChevronRight /></Button></div>
+         <div className="month-picker"><Button variant="ghost" size="icon" aria-label="Mês anterior" title="Mês anterior" onClick={() => navigateMonth(-1)}><ChevronLeft /></Button><div className="text-center"><strong>{month ? monthLabel(month) : "Mês atual"}</strong><span className="block text-xs text-muted-foreground">Fechamento dia {closingDay}</span></div><Button variant="ghost" size="icon" aria-label="Próximo mês" title="Próximo mês" onClick={() => navigateMonth(1)}><ChevronRight /></Button></div>
       </div>
       <div className="dashboard-grid">
         <section className="entry-form" id="day-form">
@@ -167,6 +174,7 @@ export function OvertimeTracker() {
             <label className="field-label" htmlFor="day-type">Tipo do dia</label>
             <select className="day-select" id="day-type" value={type} disabled={busy} onChange={(event) => setType(event.target.value as DayType)}><option value="auto">Automático · Seg a Sex 50% / Dom e feriado 100%</option><option value="feriado">Feriado · 100%</option><option value="folga">Folga / Não trabalhei</option></select>
             <div className="saturday-setting"><label className="field-label" htmlFor="saturday-mode"><Settings2 /> Sábado trabalhado</label><select className="day-select" id="saturday-mode" value={saturdayMode} disabled={!ready || !user || busy || settingsSaving || settingsQuery.isPending} onChange={(event) => void changeSaturdayMode(event.target.value as SaturdayMode)}><option value="50">Contar o dia inteiro a 50%</option><option value="100">Contar o dia inteiro a 100%</option><option value="none">Não contabilizar</option></select><p className="settings-note">{settingsSaving ? "Salvando configuração…" : settingsQuery.isError ? "Não foi possível carregar sua configuração." : user ? "A escolha vale para todos os sábados lançados." : "Entre na sua conta para alterar esta configuração."}</p></div>
+            <div className="saturday-setting"><label className="field-label" htmlFor="closing-day"><CalendarCheck2 /> Fechamento do mês</label><select className="day-select" id="closing-day" value={closingDay} disabled={!ready || !user || busy || settingsSaving || settingsQuery.isPending} onChange={(event) => void changeClosingDay(Number(event.target.value))}>{Array.from({ length: 28 }, (_, index) => index + 1).map((day) => <option key={day} value={day}>Todo dia {day}</option>)}</select><p className="settings-note">{user ? `Cada período vai do dia ${closingDay === 28 ? "29 (ou 1º)" : closingDay + 1} ao dia ${closingDay}.` : "Entre na sua conta para alterar o fechamento."}</p></div>
             <div className="calculation-preview"><span>{preview?.rate === 100 ? "100% · sem desconto de almoço" : preview?.rate === 0 ? (type === "folga" ? "Dia de folga" : "Sábado não contabilizado") : date && new Date(`${date}T12:00:00`).getDay() === 6 ? "Sábado · dia inteiro a 50%" : "Prévia de horas extras · 50%"}</span><strong>{preview ? `${formatMinutes(preview.minutes)} · ${overtimeMoney(preview.value)}` : "—"}</strong></div>
             <Button className="save-button" type="submit" disabled={!ready || busy || !date}>{saving ? <Loader2 className="animate-spin" /> : <Check />}{saving ? "Salvando…" : editing || hasExisting ? "Atualizar dia" : "Salvar dia"}</Button>
             {editing && <Button variant="ghost" className="w-full mt-2" onClick={resetForm} type="button"><X /> Cancelar edição</Button>}
@@ -186,7 +194,7 @@ export function OvertimeTracker() {
         </section>
       </div>
       <section className="days-section">
-        <div className="days-heading"><h2 className="section-title"><ClipboardList /> Dias lançados <span className="count-badge">{days.length}</span></h2><span className="text-xs text-right text-muted-foreground">{month ? periodLabel(month) : ""}</span></div>
+        <div className="days-heading"><h2 className="section-title"><ClipboardList /> Dias lançados <span className="count-badge">{days.length}</span></h2><span className="text-xs text-right text-muted-foreground">{month ? periodLabel(month, closingDay) : ""}</span></div>
         <div className="filter-bar"><div className="filter-group" aria-label="Filtrar lançamentos">{[{ id: "todos", label: "Todos" }, { id: "50", label: "Só 50%" }, { id: "100", label: "Só 100%" }].map((item) => <Button key={item.id} variant={filter === item.id ? "secondary" : "ghost"} className="filter-button" aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>{item.label}</Button>)}</div><div className="flex items-center gap-1"><Button variant="ghost" size="icon" title="Imprimir histórico" aria-label="Imprimir histórico" disabled={!ready || busy || !month} onClick={() => { if (!user) { setAccountOpen(true); return; } setPrintOpen(true); }}><Printer /></Button><Button variant="ghost" size="icon" title="Limpar mês selecionado" aria-label="Limpar mês selecionado" disabled={busy || days.length === 0} onClick={() => setConfirmation({ kind: "month", month })}><Trash2 /></Button></div></div>
         {loading ? <div className="empty-state"><Loader2 className="animate-spin" /><strong>Carregando seus dias…</strong></div> : daysQuery.isError && user ? <div className="empty-state"><strong>Não foi possível carregar seus dias.</strong><Button variant="outline" onClick={() => daysQuery.refetch()}>Tentar novamente</Button></div> : visible.length === 0 ? <div className="empty-state"><CalendarCheck2 /><strong>{filter !== "todos" ? "Nenhum dia com este adicional" : "Nenhum dia lançado neste mês"}</strong><p>{user ? "Seu próximo lançamento aparecerá aqui." : "Seus dias e valores, reunidos em um só lugar."}</p></div> : <div className="day-list">{visible.map((day) => <article className={`day-record ${day.result.rate === 100 ? "premium" : day.result.rate === 0 ? "off" : ""}`} key={day.id}>
           <div><div className="record-date">{new Date(`${day.date}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}{day.date === today && <span className="today-badge">Hoje</span>}</div><div className="record-sub">{new Date(`${day.date}T12:00:00`).toLocaleDateString("pt-BR", { weekday: "long" })} · {day.result.rate === 0 ? (day.type === "folga" ? "Folga" : "Sábado não contabilizado") : day.type === "feriado" ? "Feriado · 100%" : `${day.result.rate}%`}</div></div>
@@ -198,8 +206,8 @@ export function OvertimeTracker() {
     </main>
     <footer className="app-footer"><span><ShieldCheck size={12} /> Seus registros são privados.</span><span>Hora 50%: {overtimeMoney(HOURLY_50)} · Hora 100%: {overtimeMoney(HOURLY_100)}</span></footer>
     <AccountDialog open={accountOpen} onOpenChange={setAccountOpen} />
-    <Dialog open={printOpen} onOpenChange={setPrintOpen}><DialogContent className="account-modal"><DialogHeader><DialogTitle>Histórico do mês</DialogTitle><DialogDescription>Histórico completo do período selecionado.</DialogDescription></DialogHeader><div><label className="field-label" htmlFor="print-month">Mês de fechamento</label><Input id="print-month" type="month" className="tracker-input" value={month} onChange={(event) => { if (event.target.value) { setMonth(event.target.value); setFilter("todos"); } }} /><p className="settings-note">{month ? periodLabel(month) : ""}</p></div><p className="text-sm text-muted-foreground">{daysQuery.isFetching || settingsQuery.isFetching ? "Carregando histórico…" : daysQuery.isError || settingsQuery.isError ? "Não foi possível carregar o histórico." : `${days.length} dias lançados · ${overtimeMoney(value50 + value100)}`}</p><div className="grid grid-cols-2 gap-2"><Button variant="outline" disabled={!reportReady} onClick={() => window.print()}><Printer /> Imprimir</Button><Button disabled={!pdfReady} onClick={() => { if (pdfReady && pdf) void deliverFile(pdf.blob, `horas-extras-${month}.pdf`).catch(() => toast.error("Não foi possível exportar o PDF.")); }}>{!pdfReady && reportReady && !pdfError ? <Loader2 className="animate-spin" /> : <Download />} Exportar PDF</Button></div>{pdfError && <p className="error-text" role="alert">Não foi possível gerar o PDF. Feche e abra o histórico para tentar novamente.</p>}</DialogContent></Dialog>
-    <OvertimeReport month={month} days={days} saturdayMode={saturdayMode} />
-    <Dialog open={Boolean(confirmation)} onOpenChange={(open) => { if (!open && !deleting) setConfirmation(null); }}><DialogContent className="account-modal"><DialogHeader><DialogTitle>{confirmation?.kind === "month" ? "Limpar este período?" : "Excluir este dia?"}</DialogTitle><DialogDescription>{confirmation?.kind === "month" ? `Todos os seus lançamentos de ${periodLabel(confirmation.month)} serão excluídos.` : `O lançamento de ${confirmation?.kind === "day" ? new Date(`${confirmation.day.date}T12:00:00`).toLocaleDateString("pt-BR") : ""} será excluído.`} Essa ação não pode ser desfeita.</DialogDescription></DialogHeader><div className="confirmation-actions"><Button variant="outline" disabled={deleting} onClick={() => setConfirmation(null)}>Cancelar</Button><Button variant="destructive" disabled={deleting} onClick={confirmDelete}><Trash2 />{deleting ? "Excluindo…" : "Excluir"}</Button></div></DialogContent></Dialog>
+    <Dialog open={printOpen} onOpenChange={setPrintOpen}><DialogContent className="account-modal"><DialogHeader><DialogTitle>Histórico do mês</DialogTitle><DialogDescription>Histórico completo do período selecionado.</DialogDescription></DialogHeader><div><label className="field-label" htmlFor="print-month">Mês de fechamento</label><Input id="print-month" type="month" className="tracker-input" value={month} onChange={(event) => { if (event.target.value) { setMonth(event.target.value); setFilter("todos"); } }} /><p className="settings-note">{month ? periodLabel(month, closingDay) : ""}</p></div><p className="text-sm text-muted-foreground">{daysQuery.isFetching || settingsQuery.isFetching ? "Carregando histórico…" : daysQuery.isError || settingsQuery.isError ? "Não foi possível carregar o histórico." : `${days.length} dias lançados · ${overtimeMoney(value50 + value100)}`}</p><div className="grid grid-cols-2 gap-2"><Button variant="outline" disabled={!reportReady} onClick={() => window.print()}><Printer /> Imprimir</Button><Button disabled={!pdfReady} onClick={() => { if (pdfReady && pdf) void deliverFile(pdf.blob, `horas-extras-${month}.pdf`).catch(() => toast.error("Não foi possível exportar o PDF.")); }}>{!pdfReady && reportReady && !pdfError ? <Loader2 className="animate-spin" /> : <Download />} Exportar PDF</Button></div>{pdfError && <p className="error-text" role="alert">Não foi possível gerar o PDF. Feche e abra o histórico para tentar novamente.</p>}</DialogContent></Dialog>
+    <OvertimeReport month={month} days={days} saturdayMode={saturdayMode} closingDay={closingDay} />
+    <Dialog open={Boolean(confirmation)} onOpenChange={(open) => { if (!open && !deleting) setConfirmation(null); }}><DialogContent className="account-modal"><DialogHeader><DialogTitle>{confirmation?.kind === "month" ? "Limpar este período?" : "Excluir este dia?"}</DialogTitle><DialogDescription>{confirmation?.kind === "month" ? `Todos os seus lançamentos de ${periodLabel(confirmation.month, closingDay)} serão excluídos.` : `O lançamento de ${confirmation?.kind === "day" ? new Date(`${confirmation.day.date}T12:00:00`).toLocaleDateString("pt-BR") : ""} será excluído.`} Essa ação não pode ser desfeita.</DialogDescription></DialogHeader><div className="confirmation-actions"><Button variant="outline" disabled={deleting} onClick={() => setConfirmation(null)}>Cancelar</Button><Button variant="destructive" disabled={deleting} onClick={confirmDelete}><Trash2 />{deleting ? "Excluindo…" : "Excluir"}</Button></div></DialogContent></Dialog>
   </div>;
 }

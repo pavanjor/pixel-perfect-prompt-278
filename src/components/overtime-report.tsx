@@ -1,6 +1,6 @@
 import { calculateDay, currency, formatMinutes, HOURLY_50, HOURLY_100, monthLabel, periodLabel, type DayRecord, type SaturdayMode } from "@/lib/overtime";
 
-export function OvertimeReport({ month, days, saturdayMode }: { month: string; days: DayRecord[]; saturdayMode: SaturdayMode }) {
+export function OvertimeReport({ month, days, saturdayMode, closingDay }: { month: string; days: DayRecord[]; saturdayMode: SaturdayMode; closingDay: number }) {
   if (!month) return null;
   const rows = [...days].sort((a, b) => a.date.localeCompare(b.date)).map((day) => ({ ...day, result: calculateDay(day, { saturdayMode }) }));
   const total50 = rows.filter((day) => day.result.rate === 50).reduce((sum, day) => sum + day.result.minutes, 0);
@@ -8,7 +8,7 @@ export function OvertimeReport({ month, days, saturdayMode }: { month: string; d
   return <section className="print-report" aria-label="Histórico para impressão">
     <h1>Minhas Horas Extras</h1>
     <h2>Histórico · {monthLabel(month)}</h2>
-    <p>Período: {periodLabel(month)} · Fechamento dia 10</p>
+    <p>Período: {periodLabel(month, closingDay)} · Fechamento dia {closingDay}</p>
     <p>Sábado trabalhado: {saturdayMode === "none" ? "não contabilizado" : `${saturdayMode}%`}</p>
     <table><thead><tr><th>Data</th><th>Chegada</th><th>Saída</th><th>Adicional</th><th>Horas extras</th><th>Valor</th></tr></thead>
       <tbody>{rows.map((day) => <tr key={day.id}>

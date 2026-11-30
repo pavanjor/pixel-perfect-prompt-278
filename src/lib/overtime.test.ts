@@ -91,3 +91,14 @@ describe("regras de horas extras do arquivo", () => {
     expect(calculateDay({ ...weekday, arrival: "18:00", departure: "19:00" }).minutes).toBe(60);
   });
 });
+
+describe("fechamento configurável", () => {
+  it("fecha no dia 25: período de 26 do mês anterior a 25", () => {
+    expect(monthBounds("2026-11", 25)).toEqual({ first: "2026-10-26", next: "2026-11-26" });
+    expect(closingMonth("2026-11-25", 25)).toBe("2026-11");
+    expect(closingMonth("2026-11-26", 25)).toBe("2026-12");
+  });
+  it("fecha no dia 28 cobrindo o fim de fevereiro", () => {
+    expect(monthBounds("2027-03", 28)).toEqual({ first: "2027-03-01", next: "2027-03-29" });
+  });
+});
