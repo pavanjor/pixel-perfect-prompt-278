@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateDay, calculateSalary, DEFAULT_DEPARTURE, FOOD_ALLOWANCE_DEDUCTION, localTime, closingMonth, monthBounds, HOURLY_50, HOURLY_100, SALARY } from "./overtime";
+import { closingResolver, calculateDay, calculateSalary, DEFAULT_DEPARTURE, FOOD_ALLOWANCE_DEDUCTION, localTime, closingMonth, monthBounds, HOURLY_50, HOURLY_100, SALARY } from "./overtime";
 
 const weekday = { date: "2026-11-23", arrival: "07:00", departure: "17:20", type: "auto" as const };
 describe("horários e composição do salário", () => {
@@ -100,5 +100,16 @@ describe("fechamento configurável", () => {
   });
   it("fecha no dia 28 cobrindo o fim de fevereiro", () => {
     expect(monthBounds("2027-03", 28)).toEqual({ first: "2027-03-01", next: "2027-03-29" });
+  });
+  it("dia 31 fecha no último dia dos meses menores", () => {
+    expect(monthBounds("2026-11", 31)).toEqual({ first: "2026-11-01", next: "2026-12-01" });
+    expect(monthBounds("2027-02", 31)).toEqual({ first: "2027-02-01", next: "2027-03-01" });
+  });
+  it("exceção: novembro fecha dia 30, demais no dia 10", () => {
+    const closing = closingResolver(10, { "2026-11": 30 });
+    expect(monthBounds("2026-11", closing)).toEqual({ first: "2026-10-11", next: "2026-12-01" });
+    expect(monthBounds("2026-12", closing)).toEqual({ first: "2026-12-01", next: "2026-12-11" });
+    expect(closingMonth("2026-11-25", closing)).toBe("2026-11");
+    expect(closingMonth("2026-12-05", closing)).toBe("2026-12");
   });
 });

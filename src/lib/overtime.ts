@@ -16,7 +16,7 @@ export const HOURLY_100 = (SALARY / 200) * 2;
 export const HOLIDAYS = ["2026-01-01", "2026-02-16", "2026-02-17", "2026-04-03", "2026-04-21", "2026-05-01", "2026-06-04", "2026-09-07", "2026-11-02", "2026-11-15", "2026-11-20", "2026-12-25"];
 export type DayType = "auto" | "feriado" | "folga";
 export type SaturdayMode = "50" | "100" | "none";
-export type OvertimeSettings = { saturdayMode: SaturdayMode; closingDay: number };
+export type OvertimeSettings = { saturdayMode: SaturdayMode; closingDay: number; closingOverrides: Record<string, number> };
 export const DEFAULT_CLOSING_DAY = 10;
 export const DEFAULT_SATURDAY_MODE: SaturdayMode = "50";
 export type DayInput = { date: string; arrival: string; departure: string; type: DayType };
@@ -58,20 +58,35 @@ export function localDate() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-export function monthBounds(month: string, closingDay = DEFAULT_CLOSING_DAY) {
+export type Closing = number | ((month: string) => number);
+const shiftMonth = (month: string, delta: number) => {
   const [year = 2026, number = 1] = month.split("-").map(Number);
-  return { first: ymd(new Date(year, number - 2, closingDay + 1)), next: ymd(new Date(year, number - 1, closingDay + 1)) };
+  const d = new Date(year, number - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+};
+/** Closing day of a month, clamped to the month's length (31 in a 30-day month closes on the 30th). */
+export function closingDayOf(month: string, closing: Closing = DEFAULT_CLOSING_DAY) {
+  const [year = 2026, number = 1] = month.split("-").map(Number);
+  const day = typeof closing === "number" ? closing : closing(month);
+  return Math.min(Math.max(1, day), new Date(year, number, 0).getDate());
 }
-export function closingMonth(date: string, closingDay = DEFAULT_CLOSING_DAY) {
-  if (Number(date.slice(8, 10)) <= closingDay) return date.slice(0, 7);
-  const [year = 2026, number = 1] = date.split("-").map(Number);
-  const next = new Date(year, number, 1);
-  return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`;
+export function closingResolver(defaultDay: number, overrides: Record<string, number> = {}) {
+  return (month: string) => overrides[month] ?? defaultDay;
 }
-export function periodLabel(month: string, closingDay = DEFAULT_CLOSING_DAY) {
-  const { first } = monthBounds(month, closingDay);
+const closingDate = (month: string, closing: Closing) => `${month}-${String(closingDayOf(month, closing)).padStart(2, "0")}`;
+const dayAfter = (date: string) => ymd(new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)) + 1));
+export function monthBounds(month: string, closing: Closing = DEFAULT_CLOSING_DAY) {
+  return { first: dayAfter(closingDate(shiftMonth(month, -1), closing)), next: dayAfter(closingDate(month, closing)) };
+}
+export function closingMonth(date: string, closing: Closing = DEFAULT_CLOSING_DAY) {
+  const month = date.slice(0, 7);
+  if (date <= closingDate(month, closing)) return date < monthBounds(month, closing).first ? shiftMonth(month, -1) : month;
+  return shiftMonth(month, 1);
+}
+export function periodLabel(month: string, closing: Closing = DEFAULT_CLOSING_DAY) {
+  const { first } = monthBounds(month, closing);
   const format = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
-  return `${format(first)} a ${format(`${month}-${String(closingDay).padStart(2, "0")}`)}`;
+  return `${format(first)} a ${format(closingDate(month, closing))}`;
 }
 export function monthLabel(month: string) {
   return new Date(`${month}-01T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });

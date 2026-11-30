@@ -14,6 +14,27 @@ export type Database = {
   }
   public: {
     Tables: {
+      overtime_closing_overrides: {
+        Row: {
+          closing_day: number
+          created_at: string
+          month: string
+          user_id: string
+        }
+        Insert: {
+          closing_day: number
+          created_at?: string
+          month: string
+          user_id: string
+        }
+        Update: {
+          closing_day?: number
+          created_at?: string
+          month?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       overtime_days: {
         Row: {
           arrival: string

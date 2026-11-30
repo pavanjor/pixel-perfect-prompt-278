@@ -1,7 +1,7 @@
 import { PDFDocument, StandardFonts } from "pdf-lib";
-import { calculateDay, currency, formatMinutes, HOURLY_50, HOURLY_100, monthLabel, periodLabel, type DayRecord, type SaturdayMode } from "./overtime";
+import { calculateDay, currency, formatMinutes, HOURLY_50, HOURLY_100, monthLabel, periodLabel, closingDayOf, type Closing, type DayRecord, type SaturdayMode } from "./overtime";
 
-export async function createOvertimePdf(month: string, days: DayRecord[], saturdayMode: SaturdayMode, closingDay = 10) {
+export async function createOvertimePdf(month: string, days: DayRecord[], saturdayMode: SaturdayMode, closingDay: Closing = 10) {
   const document = await PDFDocument.create();
   document.setTitle(`Minhas Horas Extras · ${monthLabel(month)}`);
   document.setLanguage("pt-BR");
@@ -13,7 +13,7 @@ export async function createOvertimePdf(month: string, days: DayRecord[], saturd
   const header = () => {
     text("Minhas Horas Extras", 42, 20, true); y -= 27;
     text(`Histórico · ${monthLabel(month)}`, 42, 13, true); y -= 23;
-    text(`Período: ${periodLabel(month, closingDay)} · Fechamento dia ${closingDay}`, 42); y -= 18;
+    text(`Período: ${periodLabel(month, closingDay)} · Fechamento dia ${closingDayOf(month, closingDay)}`, 42); y -= 18;
     text(`Sábado trabalhado: ${saturdayMode === "none" ? "não contabilizado" : `${saturdayMode}%`}`, 42); y -= 32;
     ["Data", "Chegada", "Saída", "Adicional", "Horas extras", "Valor"].forEach((value, index) => {
       const x = [42, 119, 177, 235, 358, 461][index];
