@@ -1,4 +1,5 @@
 # Minhas Horas Extras
+- [x] Registrar, editar e excluir dias sem internet, enviando ao voltar a conexão; app abre offline no site publicado.
 - [x] Adicionar exportação PDF do período escolhido e conferir o arquivo baixado.
 - [x] Ajustar os períodos mensais para fechamento dia 10 e verificar os limites e lançamentos.
 - [x] Adicionar impressão do histórico com escolha do mês de fechamento e verificar o relatório.

@@ -11,6 +11,8 @@ import { AccountDialog } from "./account-dialog";
 import { OvertimeReport } from "./overtime-report";
 import { deliverFile } from "@/lib/download-file";
 import { calculateDay, calculateSalary, DEFAULT_DEPARTURE, closingMonth, currency, DEFAULT_SATURDAY_MODE, DEFAULT_CLOSING_DAY, formatMinutes, HOURLY_50, HOURLY_100, localDate, localTime, monthLabel, periodLabel, closingResolver, closingDayOf, type DayRecord, type DayType, type SaturdayMode } from "@/lib/overtime";
+import { flushQueue, periodDays, queueOp, readQueue, readSettings, storePeriod, storeSettings, type PendingOp } from "@/lib/offline-store";
+import { monthBounds } from "@/lib/overtime";
 import { saveClosingOverride, clearMonth, deleteDay, getSettings, listDays, saveDay, saveSettings } from "@/lib/overtime.functions";
 
 export function OvertimeTracker() {
@@ -51,10 +53,15 @@ export function OvertimeTracker() {
   const settingsKey = ["overtime-settings", user?.id] as const;
   const settingsQuery = useQuery({
     queryKey: settingsKey,
-    queryFn: () => fetchSettings(),
+    queryFn: async () => {
+      const uid = user!.id;
+      try { const settings = await fetchSettings(); storeSettings(uid, settings); return settings; }
+      catch (error) { const cached = readSettings(uid); if (cached && isNetworkError(error)) return cached; throw error; }
+    },
     enabled: ready && Boolean(user),
     staleTime: 30_000,
     retry: 1,
+    networkMode: "always",
   });
   const closingDay = user ? (settingsQuery.data?.closingDay ?? DEFAULT_CLOSING_DAY) : DEFAULT_CLOSING_DAY;
   const overrides = user ? (settingsQuery.data?.closingOverrides ?? {}) : {};
@@ -63,11 +70,47 @@ export function OvertimeTracker() {
   const queryKey = ["overtime-days", user?.id, month, closingSignature];
   const daysQuery = useQuery({
     queryKey,
-    queryFn: () => fetchDays({ data: { month } }),
+    queryFn: async () => {
+      const uid = user!.id;
+      const bounds = monthBounds(month, closing);
+      try {
+        if (readQueue(uid).length && navigator.onLine) await syncPending();
+        const rows = await fetchDays({ data: { month } });
+        storePeriod(uid, bounds.first, bounds.next, rows);
+        return periodDays(uid, bounds.first, bounds.next);
+      } catch (error) {
+        if (isNetworkError(error)) return periodDays(uid, bounds.first, bounds.next);
+        throw error;
+      }
+    },
     enabled: ready && Boolean(user) && Boolean(month) && (!user || settingsQuery.isSuccess),
     staleTime: 30_000,
     retry: 1,
+    networkMode: "always",
   });
+  const [pendingCount, setPendingCount] = useState(0);
+  const [online, setOnline] = useState(true);
+  async function syncPending() {
+    if (!user) return 0;
+    const uid = user.id;
+    const sent = await flushQueue(uid, (op: PendingOp) => op.kind === "save" ? persistDay({ data: op.day }) : op.kind === "delete" ? removeDay({ data: { id: op.id } }) : removeMonth({ data: { month: op.month } }));
+    setPendingCount(readQueue(uid).length);
+    return sent;
+  }
+  useEffect(() => {
+    if (!ready || !user) { setPendingCount(0); return; }
+    setOnline(navigator.onLine); setPendingCount(readQueue(user.id).length);
+    const goOnline = () => {
+      setOnline(true);
+      void syncPending().then((sent) => {
+        if (sent) { toast.success("Lançamentos feitos sem internet foram enviados."); void queryClient.invalidateQueries({ queryKey: ["overtime-days", user.id] }); }
+      }).catch(() => setPendingCount(readQueue(user.id).length));
+    };
+    const goOffline = () => setOnline(false);
+    window.addEventListener("online", goOnline); window.addEventListener("offline", goOffline);
+    if (navigator.onLine) goOnline();
+    return () => { window.removeEventListener("online", goOnline); window.removeEventListener("offline", goOffline); };
+  }, [ready, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (today) setMonth(closingMonth(today, closingResolver(closingDay, overrides))); }, [today, closingSignature]); // eslint-disable-line react-hooks/exhaustive-deps
   const saturdayMode = user ? (settingsQuery.data?.saturdayMode ?? DEFAULT_SATURDAY_MODE) : DEFAULT_SATURDAY_MODE;
   const days = user ? (daysQuery.data ?? []) : [];
@@ -143,11 +186,14 @@ export function OvertimeTracker() {
     catch (error) { setFormError(error instanceof Error ? error.message : "Confira os horários."); return; }
     setSaving(true);
     try {
-      await persistDay({ data: { date, arrival, departure, type } });
+      const day = { date, arrival, departure, type };
+      let offline = false;
+      try { if (!navigator.onLine) throw new TypeError("offline"); await persistDay({ data: day }); }
+      catch (error) { if (!isNetworkError(error)) throw error; queueOp(user.id, { kind: "save", day }); offline = true; setPendingCount(readQueue(user.id).length); }
       const targetMonth = closingMonth(date, closing);
       setMonth(targetMonth); setFilter("todos"); setEditing(false);
       await queryClient.invalidateQueries({ queryKey: ["overtime-days", user.id] });
-      toast.success("Dia salvo com sucesso!");
+      toast.success(offline ? "Dia salvo no celular. Será enviado quando houver internet." : "Dia salvo com sucesso!");
     } catch (error) { setFormError(error instanceof Error ? error.message : "Não foi possível salvar."); }
     finally { setSaving(false); }
   }
@@ -159,8 +205,11 @@ export function OvertimeTracker() {
     if (!confirmation || !user) return;
     setDeleting(true);
     try {
-      if (confirmation.kind === "day") await removeDay({ data: { id: confirmation.day.id } });
-      else await removeMonth({ data: { month: confirmation.month } });
+      const op: PendingOp = confirmation.kind === "day" ? { kind: "delete", id: confirmation.day.id, date: confirmation.day.date } : { kind: "clear", month: confirmation.month, ...monthBounds(confirmation.month, closing) };
+      try {
+        if (!navigator.onLine || op.kind === "delete" && op.id.startsWith("offline-")) throw new TypeError("offline");
+        if (op.kind === "delete") await removeDay({ data: { id: op.id } }); else if (op.kind === "clear") await removeMonth({ data: { month: op.month } });
+      } catch (error) { if (!isNetworkError(error)) throw error; queueOp(user.id, op); setPendingCount(readQueue(user.id).length); }
       await queryClient.invalidateQueries({ queryKey: ["overtime-days", user.id] });
       setConfirmation(null); resetForm(); toast.success("Lançamentos atualizados.");
     } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível excluir."); }
@@ -168,6 +217,7 @@ export function OvertimeTracker() {
   }
 
   return <div className="app-shell">
+    {user && (!online || pendingCount > 0) && <div className="offline-banner" role="status">{online ? `Enviando ${pendingCount} lançamento(s) feito(s) sem internet…` : `Sem internet · os lançamentos ficam salvos no celular${pendingCount ? ` (${pendingCount} aguardando envio)` : ""}.`}</div>}
     <header className="topbar">
       <div className="brand"><span className="brand-symbol"><Clock3 size={20} strokeWidth={2} /></span><span>MINHAS HORAS EXTRAS</span></div>
       <Button variant="outline" className="account-button" onClick={() => setAccountOpen(true)}><UserRound />{user ? "Minha conta" : "Entrar"}</Button>
@@ -194,7 +244,7 @@ export function OvertimeTracker() {
             <Button className="save-button" type="submit" disabled={!ready || busy || !date}>{saving ? <Loader2 className="animate-spin" /> : <Check />}{saving ? "Salvando…" : editing || hasExisting ? "Atualizar dia" : "Salvar dia"}</Button>
             {editing && <Button variant="ghost" className="w-full mt-2" onClick={resetForm} type="button"><X /> Cancelar edição</Button>}
             {formError && <p className="error-text" role="alert">{formError}</p>}
-            <p className="form-note">{user ? "Seus lançamentos ficam salvos na sua conta." : "Entre na sua conta para guardar os lançamentos."}</p>
+            <p className="form-note">{user ? "Seus lançamentos ficam salvos na sua conta e funcionam sem internet." : "Entre na sua conta para guardar os lançamentos."}</p>
           </form>
         </section>
         <section className="summary-section" aria-label="Resumo do mês">
@@ -225,4 +275,7 @@ export function OvertimeTracker() {
     <OvertimeReport month={month} days={days} saturdayMode={saturdayMode} closingDay={closing} />
     <Dialog open={Boolean(confirmation)} onOpenChange={(open) => { if (!open && !deleting) setConfirmation(null); }}><DialogContent className="account-modal"><DialogHeader><DialogTitle>{confirmation?.kind === "month" ? "Limpar este período?" : "Excluir este dia?"}</DialogTitle><DialogDescription>{confirmation?.kind === "month" ? `Todos os seus lançamentos de ${periodLabel(confirmation.month, closing)} serão excluídos.` : `O lançamento de ${confirmation?.kind === "day" ? new Date(`${confirmation.day.date}T12:00:00`).toLocaleDateString("pt-BR") : ""} será excluído.`} Essa ação não pode ser desfeita.</DialogDescription></DialogHeader><div className="confirmation-actions"><Button variant="outline" disabled={deleting} onClick={() => setConfirmation(null)}>Cancelar</Button><Button variant="destructive" disabled={deleting} onClick={confirmDelete}><Trash2 />{deleting ? "Excluindo…" : "Excluir"}</Button></div></DialogContent></Dialog>
   </div>;
+}
+function isNetworkError(error: unknown) {
+  return (typeof navigator !== "undefined" && !navigator.onLine) || error instanceof TypeError;
 }

@@ -38,3 +38,5 @@ use the editor.
 - Keep closing-period boundaries and date-to-period selection in the shared overtime module so reads, totals, saves and period deletion use the same interval.
 - Render the print report from the selected period's complete authenticated records using shared calculations; print styles exclude controls and account dialogs to keep the output focused on history.
 - Generate PDF files from authenticated period data with pdf-lib, preparing blobs before the download click so mobile sharing keeps user activation and long reports paginate on row boundaries.
+- Offline: day records are mirrored on the device and changes made without internet are queued in `src/lib/offline-store.ts`, sent in order when the connection returns; settings changes still require internet to keep one source of truth.
+- The service worker comes from vite-plugin-pwa and registers only via `src/lib/pwa-register.ts`, never in dev or Lovable previews, so previews never serve stale code.

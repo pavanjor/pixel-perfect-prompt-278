@@ -126,6 +126,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useEffect(() => { void import("@/lib/pwa-register").then((m) => m.registerOfflineWorker()).catch(() => undefined); }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

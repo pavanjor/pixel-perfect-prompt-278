@@ -311,3 +311,6 @@
   .dashboard-grid, .days-section { animation: enter-tracker .4s ease-out; }
   @keyframes enter-tracker { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 }
+
+.offline-banner { background: var(--warning, #f4b43a); color: #0d141f; font-weight: 700; font-size: 0.85rem; text-align: center; padding: 0.55rem 1rem; border-radius: 0.75rem; margin: 0.75rem 1rem 0; }
+@media print { .offline-banner { display: none !important; } }
