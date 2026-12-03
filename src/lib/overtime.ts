@@ -1,11 +1,15 @@
 export const SALARY = 2182.79;
 export const DEFAULT_DEPARTURE = "17:20";
 export const FOOD_ALLOWANCE_DEDUCTION = 60;
-export function calculateSalary(overtime: number) {
-  const base = SALARY;
-  const socialSecurity = base * 0.14;
-  const hazardPay = base * 0.30;
-  const foodAllowance = FOOD_ALLOWANCE_DEDUCTION;
+export type PaySettings = { salary: number; socialSecurityPct: number; hazardPct: number; foodAllowance: number };
+export const DEFAULT_PAY: PaySettings = { salary: SALARY, socialSecurityPct: 14, hazardPct: 30, foodAllowance: FOOD_ALLOWANCE_DEDUCTION };
+/** Overtime hourly rates derived from the base salary (divisor 200h). */
+export function hourlyRates(salary = SALARY) { return { h50: (salary / 200) * 1.5, h100: (salary / 200) * 2 }; }
+export function calculateSalary(overtime: number, pay: PaySettings = DEFAULT_PAY) {
+  const base = pay.salary;
+  const socialSecurity = base * pay.socialSecurityPct / 100;
+  const hazardPay = base * pay.hazardPct / 100;
+  const foodAllowance = pay.foodAllowance;
   return { base, socialSecurity, hazardPay, foodAllowance, overtime, total: base - socialSecurity + hazardPay - foodAllowance + overtime };
 }
 export function localTime(now = new Date()) {
@@ -16,17 +20,19 @@ export const HOURLY_100 = (SALARY / 200) * 2;
 export const HOLIDAYS = ["2026-01-01", "2026-02-16", "2026-02-17", "2026-04-03", "2026-04-21", "2026-05-01", "2026-06-04", "2026-09-07", "2026-11-02", "2026-11-15", "2026-11-20", "2026-12-25"];
 export type DayType = "auto" | "feriado" | "folga";
 export type SaturdayMode = "50" | "100" | "none";
-export type OvertimeSettings = { saturdayMode: SaturdayMode; closingDay: number; closingOverrides: Record<string, number> };
+export type OvertimeSettings = { saturdayMode: SaturdayMode; closingDay: number; closingOverrides: Record<string, number>; pay?: PaySettings };
 export const DEFAULT_CLOSING_DAY = 10;
 export const DEFAULT_SATURDAY_MODE: SaturdayMode = "50";
-export type DayInput = { date: string; arrival: string; departure: string; type: DayType };
+export type GeoPoint = { latitude: number; longitude: number; accuracy: number | null };
+export type DayInput = { date: string; arrival: string; departure: string; type: DayType; location?: GeoPoint | null | undefined };
 export type DayRecord = DayInput & { id: string };
 
 export function minutes(time: string) {
   const [hours = 0, mins = 0] = time.split(":").map(Number);
   return hours * 60 + mins;
 }
-export function calculateDay(day: DayInput, options: { saturdayMode?: SaturdayMode } = {}) {
+export function calculateDay(day: DayInput, options: { saturdayMode?: SaturdayMode; salary?: number } = {}) {
+  const { h50, h100 } = hourlyRates(options.salary);
   if (day.type === "folga") return { minutes: 0, rate: 0, value: 0 };
   const start = minutes(day.arrival);
   const end = minutes(day.departure);
@@ -35,17 +41,17 @@ export function calculateDay(day: DayInput, options: { saturdayMode?: SaturdayMo
   const fullRate = day.type === "feriado" || weekday === 0 || HOLIDAYS.includes(day.date);
   if (fullRate) {
     const overtime = end - start;
-    return { minutes: overtime, rate: 100, value: (overtime / 60) * HOURLY_100 };
+    return { minutes: overtime, rate: 100, value: (overtime / 60) * h100 };
   }
   if (weekday === 6) {
     const mode = options.saturdayMode ?? DEFAULT_SATURDAY_MODE;
     if (mode === "none") return { minutes: 0, rate: 0, value: 0 };
     const overtime = end - start;
     const rate = mode === "100" ? 100 : 50;
-    return { minutes: overtime, rate, value: (overtime / 60) * (rate === 100 ? HOURLY_100 : HOURLY_50) };
+    return { minutes: overtime, rate, value: (overtime / 60) * (rate === 100 ? h100 : h50) };
   }
   const overtime = Math.max(0, Math.min(end, 480) - start) + Math.max(0, end - Math.max(start, 1040));
-  return { minutes: overtime, rate: 50, value: (overtime / 60) * HOURLY_50 };
+  return { minutes: overtime, rate: 50, value: (overtime / 60) * h50 };
 }
 export function formatMinutes(value: number) {
   return `${Math.floor(value / 60)}h${String(value % 60).padStart(2, "0")}`;

@@ -1,0 +1,2 @@
+ALTER TABLE public.overtime_days ADD COLUMN latitude double precision, ADD COLUMN longitude double precision, ADD COLUMN location_accuracy double precision;
+ALTER TABLE public.overtime_settings ADD COLUMN salary numeric NOT NULL DEFAULT 2182.79, ADD COLUMN social_security_pct numeric NOT NULL DEFAULT 14, ADD COLUMN hazard_pct numeric NOT NULL DEFAULT 30, ADD COLUMN food_allowance numeric NOT NULL DEFAULT 60;

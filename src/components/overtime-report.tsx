@@ -1,8 +1,9 @@
-import { calculateDay, currency, formatMinutes, HOURLY_50, HOURLY_100, monthLabel, periodLabel, closingDayOf, type Closing, type DayRecord, type SaturdayMode } from "@/lib/overtime";
+import { calculateDay, currency, formatMinutes, hourlyRates, monthLabel, periodLabel, closingDayOf, type Closing, type DayRecord, type SaturdayMode } from "@/lib/overtime";
 
-export function OvertimeReport({ month, days, saturdayMode, closingDay }: { month: string; days: DayRecord[]; saturdayMode: SaturdayMode; closingDay: Closing }) {
+export function OvertimeReport({ month, days, saturdayMode, closingDay, salary }: { month: string; days: DayRecord[]; saturdayMode: SaturdayMode; closingDay: Closing; salary: number }) {
+  const rates = hourlyRates(salary);
   if (!month) return null;
-  const rows = [...days].sort((a, b) => a.date.localeCompare(b.date)).map((day) => ({ ...day, result: calculateDay(day, { saturdayMode }) }));
+  const rows = [...days].sort((a, b) => a.date.localeCompare(b.date)).map((day) => ({ ...day, result: calculateDay(day, { saturdayMode, salary }) }));
   const total50 = rows.filter((day) => day.result.rate === 50).reduce((sum, day) => sum + day.result.minutes, 0);
   const total100 = rows.filter((day) => day.result.rate === 100).reduce((sum, day) => sum + day.result.minutes, 0);
   return <section className="print-report" aria-label="Histórico para impressão">
@@ -19,6 +20,6 @@ export function OvertimeReport({ month, days, saturdayMode, closingDay }: { mont
       </tr>)}</tbody>
     </table>
     {rows.length === 0 && <p>Nenhum dia lançado neste período.</p>}
-    <div className="print-totals"><p>Adicional 50%: <strong>{formatMinutes(total50)} · {currency(total50 / 60 * HOURLY_50)}</strong></p><p>Adicional 100%: <strong>{formatMinutes(total100)} · {currency(total100 / 60 * HOURLY_100)}</strong></p><p>Total estimado a receber: <strong>{currency(total50 / 60 * HOURLY_50 + total100 / 60 * HOURLY_100)}</strong></p></div>
+    <div className="print-totals"><p>Adicional 50%: <strong>{formatMinutes(total50)} · {currency(total50 / 60 * rates.h50)}</strong></p><p>Adicional 100%: <strong>{formatMinutes(total100)} · {currency(total100 / 60 * rates.h100)}</strong></p><p>Total estimado a receber: <strong>{currency(total50 / 60 * rates.h50 + total100 / 60 * rates.h100)}</strong></p></div>
   </section>;
 }

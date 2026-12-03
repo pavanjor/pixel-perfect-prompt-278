@@ -40,3 +40,5 @@ use the editor.
 - Generate PDF files from authenticated period data with pdf-lib, preparing blobs before the download click so mobile sharing keeps user activation and long reports paginate on row boundaries.
 - Offline: day records are mirrored on the device and changes made without internet are queued in `src/lib/offline-store.ts`, sent in order when the connection returns; settings changes still require internet to keep one source of truth.
 - The service worker comes from vite-plugin-pwa and registers only via `src/lib/pwa-register.ts`, never in dev or Lovable previews, so previews never serve stale code.
+- Salary base, percentages and food deduction are per-account settings (overtime_settings); overtime hourly rates derive from the saved salary via hourlyRates, so every screen, report and PDF uses it.
+- GPS is captured once at save time (device geolocation, works offline) when the device-level toggle is on; edits keep the original location.

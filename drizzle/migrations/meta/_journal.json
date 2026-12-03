@@ -29,6 +29,13 @@
       "when": 1796081788744,
       "tag": "0003_closing_overrides",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796290681726,
+      "tag": "0004_gps_and_pay_settings",
+      "breakpoints": true
     }
   ]
 }

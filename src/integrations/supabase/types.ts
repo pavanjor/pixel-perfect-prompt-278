@@ -21,6 +21,7 @@ export type Database = {
           month: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           closing_day: number
           created_at?: string
@@ -42,15 +43,22 @@ export type Database = {
           date: string
           departure: string
           id: string
+          latitude: number | null
+          location_accuracy: number | null
+          longitude: number | null
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           arrival: string
           created_at?: string
           date: string
           departure: string
           id?: string
+          latitude?: number | null
+          location_accuracy?: number | null
+          longitude?: number | null
           type?: string
           user_id: string
         }
@@ -60,6 +68,9 @@ export type Database = {
           date?: string
           departure?: string
           id?: string
+          latitude?: number | null
+          location_accuracy?: number | null
+          longitude?: number | null
           type?: string
           user_id?: string
         }
@@ -69,21 +80,34 @@ export type Database = {
         Row: {
           closing_day: number
           created_at: string
+          food_allowance: number
+          hazard_pct: number
+          salary: number
           saturday_mode: string
+          social_security_pct: number
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           closing_day?: number
           created_at?: string
+          food_allowance?: number
+          hazard_pct?: number
+          salary?: number
           saturday_mode?: string
+          social_security_pct?: number
           updated_at?: string
           user_id: string
         }
         Update: {
           closing_day?: number
           created_at?: string
+          food_allowance?: number
+          hazard_pct?: number
+          salary?: number
           saturday_mode?: string
+          social_security_pct?: number
           updated_at?: string
           user_id?: string
         }

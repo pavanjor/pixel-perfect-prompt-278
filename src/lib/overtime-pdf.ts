@@ -1,7 +1,8 @@
 import { PDFDocument, StandardFonts } from "pdf-lib";
-import { calculateDay, currency, formatMinutes, HOURLY_50, HOURLY_100, monthLabel, periodLabel, closingDayOf, type Closing, type DayRecord, type SaturdayMode } from "./overtime";
+import { calculateDay, currency, formatMinutes, hourlyRates, SALARY, monthLabel, periodLabel, closingDayOf, type Closing, type DayRecord, type SaturdayMode } from "./overtime";
 
-export async function createOvertimePdf(month: string, days: DayRecord[], saturdayMode: SaturdayMode, closingDay: Closing = 10) {
+export async function createOvertimePdf(month: string, days: DayRecord[], saturdayMode: SaturdayMode, closingDay: Closing = 10, salary = SALARY) {
+  const rates = hourlyRates(salary);
   const document = await PDFDocument.create();
   document.setTitle(`Minhas Horas Extras · ${monthLabel(month)}`);
   document.setLanguage("pt-BR");
@@ -29,7 +30,7 @@ export async function createOvertimePdf(month: string, days: DayRecord[], saturd
   let total100 = 0;
   for (const day of [...days].sort((a, b) => a.date.localeCompare(b.date))) {
     if (y < 90) newPage();
-    const result = calculateDay(day, { saturdayMode });
+    const result = calculateDay(day, { saturdayMode, salary });
     if (result.rate === 50) total50 += result.minutes;
     if (result.rate === 100) total100 += result.minutes;
     text(`${day.date.slice(8, 10)}/${day.date.slice(5, 7)}/${day.date.slice(0, 4)}`, 42, 9);
@@ -46,9 +47,9 @@ export async function createOvertimePdf(month: string, days: DayRecord[], saturd
   y -= 14;
   page.drawLine({ start: { x: 42, y }, end: { x: 553, y }, thickness: 1 });
   y -= 24;
-  text(`Adicional 50%: ${formatMinutes(total50)} · ${currency(total50 / 60 * HOURLY_50)}`, 42, 11); y -= 23;
-  text(`Adicional 100%: ${formatMinutes(total100)} · ${currency(total100 / 60 * HOURLY_100)}`, 42, 11); y -= 26;
-  text(`Total estimado a receber: ${currency(total50 / 60 * HOURLY_50 + total100 / 60 * HOURLY_100)}`, 42, 12, true);
+  text(`Adicional 50%: ${formatMinutes(total50)} · ${currency(total50 / 60 * rates.h50)}`, 42, 11); y -= 23;
+  text(`Adicional 100%: ${formatMinutes(total100)} · ${currency(total100 / 60 * rates.h100)}`, 42, 11); y -= 26;
+  text(`Total estimado a receber: ${currency(total50 / 60 * rates.h50 + total100 / 60 * rates.h100)}`, 42, 12, true);
   const pages = document.getPages();
   pages.forEach((sheet, index) => sheet.drawText(`Página ${index + 1} de ${pages.length}`, { x: 42, y: 35, size: 9, font: regular }));
   const bytes = await document.save();

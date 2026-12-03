@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { calculateDay, closingResolver, monthBounds, type DayRecord, type OvertimeSettings } from "./overtime";
+import { calculateDay, closingResolver, monthBounds, DEFAULT_PAY, type DayRecord, type OvertimeSettings } from "./overtime";
 
 const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const closingDaySchema = z.number().int().min(1).max(31);
@@ -14,18 +14,22 @@ const daySchema = z.object({
   arrival: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   departure: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   type: z.enum(["auto", "feriado", "folga"]),
+  location: z.object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180), accuracy: z.number().min(0).nullable() }).nullable().optional(),
 });
+const paySchema = z.object({ salary: z.number().min(0).max(1_000_000), socialSecurityPct: z.number().min(0).max(100), hazardPct: z.number().min(0).max(100), foodAllowance: z.number().min(0).max(1_000_000) });
 
 type Db = { from: (table: string) => any };
 async function loadSettings(supabase: Db, userId: string): Promise<OvertimeSettings> {
   const [settings, overrides] = await Promise.all([
-    supabase.from("overtime_settings").select("saturday_mode,closing_day").eq("user_id", userId).maybeSingle(),
+    supabase.from("overtime_settings").select("saturday_mode,closing_day,salary,social_security_pct,hazard_pct,food_allowance").eq("user_id", userId).maybeSingle(),
     supabase.from("overtime_closing_overrides").select("month,closing_day").eq("user_id", userId),
   ]);
   if (settings.error || overrides.error) throw new Error("Não foi possível carregar a configuração.");
   const closingOverrides: Record<string, number> = {};
   for (const row of (overrides.data ?? []) as { month: string; closing_day: number }[]) closingOverrides[row.month] = row.closing_day;
-  return { saturdayMode: saturdayModeSchema.parse(settings.data?.saturday_mode ?? "50"), closingDay: closingDaySchema.parse(settings.data?.closing_day ?? 10), closingOverrides };
+  return { saturdayMode: saturdayModeSchema.parse(settings.data?.saturday_mode ?? "50"), closingDay: closingDaySchema.parse(settings.data?.closing_day ?? 10), closingOverrides, pay: settings.data ? {
+    salary: Number(settings.data.salary), socialSecurityPct: Number(settings.data.social_security_pct), hazardPct: Number(settings.data.hazard_pct), foodAllowance: Number(settings.data.food_allowance),
+  } : { ...DEFAULT_PAY } };
 }
 async function periodBounds(supabase: Db, userId: string, month: string) {
   const settings = await loadSettings(supabase, userId);
@@ -58,16 +62,26 @@ export const saveSettings = createServerFn({ method: "POST" })
     return { success: true };
   });
 
+export const savePay = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => paySchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.from("overtime_settings").upsert({ user_id: context.userId, salary: data.salary, social_security_pct: data.socialSecurityPct, hazard_pct: data.hazardPct, food_allowance: data.foodAllowance, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    if (error) throw new Error("Não foi possível salvar o salário.");
+    return { success: true };
+  });
+
 export const listDays = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { month: string }) => ({ month: monthSchema.parse(input.month) }))
   .handler(async ({ data, context }): Promise<DayRecord[]> => {
     const bounds = await periodBounds(context.supabase as unknown as Db, context.userId, data.month);
     const { data: days, error } = await context.supabase.from("overtime_days")
-      .select("id,date,arrival,departure,type").eq("user_id", context.userId)
+      .select("id,date,arrival,departure,type,latitude,longitude,location_accuracy").eq("user_id", context.userId)
       .gte("date", bounds.first).lt("date", bounds.next).order("date", { ascending: false });
     if (error) throw new Error("Não foi possível carregar seus dias. Tente novamente.");
-    return (days ?? []).map((day) => ({ ...day, type: daySchema.shape.type.parse(day.type) }));
+    return (days ?? []).map(({ latitude, longitude, location_accuracy, ...day }) => ({ ...day, type: daySchema.shape.type.parse(day.type),
+      location: latitude !== null && longitude !== null ? { latitude, longitude, accuracy: location_accuracy } : null }));
   });
 
 export const saveDay = createServerFn({ method: "POST" })
@@ -76,7 +90,8 @@ export const saveDay = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     calculateDay(data);
     const { error } = await context.supabase.from("overtime_days")
-      .upsert({ ...data, user_id: context.userId }, { onConflict: "user_id,date" });
+      .upsert({ date: data.date, arrival: data.arrival, departure: data.departure, type: data.type, user_id: context.userId,
+        latitude: data.location?.latitude ?? null, longitude: data.location?.longitude ?? null, location_accuracy: data.location?.accuracy ?? null }, { onConflict: "user_id,date" });
     if (error) throw new Error("Não foi possível salvar o dia. Tente novamente.");
     return { success: true };
   });

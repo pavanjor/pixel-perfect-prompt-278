@@ -113,3 +113,17 @@ describe("fechamento configurável", () => {
     expect(closingMonth("2026-12-05", closing)).toBe("2026-12");
   });
 });
+
+describe("salário e descontos editáveis", () => {
+  const pay = { salary: 3000, socialSecurityPct: 11, hazardPct: 20, foodAllowance: 100 };
+  it("usa o salário, porcentagens e desconto escolhidos", () => {
+    const result = calculateSalary(200, pay);
+    expect(result.socialSecurity).toBeCloseTo(330);
+    expect(result.hazardPay).toBeCloseTo(600);
+    expect(result.total).toBeCloseTo(3000 - 330 + 600 - 100 + 200);
+  });
+  it("hora extra acompanha o salário editado (divisor 200)", () => {
+    expect(calculateDay(weekday, { salary: 3000 }).value).toBeCloseTo(22.5);
+    expect(calculateDay({ ...weekday, date: "2026-11-22" }, { salary: 3000 }).value).toBeCloseTo((620 / 60) * 30);
+  });
+});
