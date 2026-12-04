@@ -20,7 +20,9 @@ export const HOURLY_100 = (SALARY / 200) * 2;
 export const HOLIDAYS = ["2026-01-01", "2026-02-16", "2026-02-17", "2026-04-03", "2026-04-21", "2026-05-01", "2026-06-04", "2026-09-07", "2026-11-02", "2026-11-15", "2026-11-20", "2026-12-25"];
 export type DayType = "auto" | "feriado" | "folga";
 export type SaturdayMode = "50" | "100" | "none";
-export type OvertimeSettings = { saturdayMode: SaturdayMode; closingDay: number; closingOverrides: Record<string, number>; pay?: PaySettings };
+export type ShiftSettings = { start: string; end: string; lunchMinutes: number };
+export const DEFAULT_SHIFT: ShiftSettings = { start: "08:00", end: DEFAULT_DEPARTURE, lunchMinutes: 90 };
+export type OvertimeSettings = { saturdayMode: SaturdayMode; closingDay: number; closingOverrides: Record<string, number>; pay?: PaySettings; shift?: ShiftSettings };
 export const DEFAULT_CLOSING_DAY = 10;
 export const DEFAULT_SATURDAY_MODE: SaturdayMode = "50";
 export type GeoPoint = { latitude: number; longitude: number; accuracy: number | null };
@@ -31,7 +33,7 @@ export function minutes(time: string) {
   const [hours = 0, mins = 0] = time.split(":").map(Number);
   return hours * 60 + mins;
 }
-export function calculateDay(day: DayInput, options: { saturdayMode?: SaturdayMode; salary?: number } = {}) {
+export function calculateDay(day: DayInput, options: { saturdayMode?: SaturdayMode; salary?: number; shift?: ShiftSettings | undefined } = {}) {
   const { h50, h100 } = hourlyRates(options.salary);
   if (day.type === "folga") return { minutes: 0, rate: 0, value: 0 };
   const start = minutes(day.arrival);
@@ -50,7 +52,9 @@ export function calculateDay(day: DayInput, options: { saturdayMode?: SaturdayMo
     const rate = mode === "100" ? 100 : 50;
     return { minutes: overtime, rate, value: (overtime / 60) * (rate === 100 ? h100 : h50) };
   }
-  const overtime = Math.max(0, Math.min(end, 480) - start) + Math.max(0, end - Math.max(start, 1040));
+  const workStart = minutes(options.shift?.start ?? DEFAULT_SHIFT.start);
+  const workEnd = minutes(options.shift?.end ?? DEFAULT_SHIFT.end);
+  const overtime = Math.max(0, Math.min(end, workStart) - start) + Math.max(0, end - Math.max(start, workEnd));
   return { minutes: overtime, rate: 50, value: (overtime / 60) * h50 };
 }
 export function formatMinutes(value: number) {

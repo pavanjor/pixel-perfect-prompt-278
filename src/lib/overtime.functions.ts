@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { calculateDay, closingResolver, monthBounds, DEFAULT_PAY, type DayRecord, type OvertimeSettings } from "./overtime";
+import { calculateDay, closingResolver, monthBounds, DEFAULT_PAY, DEFAULT_SHIFT, type DayRecord, type OvertimeSettings } from "./overtime";
 
 const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const closingDaySchema = z.number().int().min(1).max(31);
@@ -21,7 +21,7 @@ const paySchema = z.object({ salary: z.number().min(0).max(1_000_000), socialSec
 type Db = { from: (table: string) => any };
 async function loadSettings(supabase: Db, userId: string): Promise<OvertimeSettings> {
   const [settings, overrides] = await Promise.all([
-    supabase.from("overtime_settings").select("saturday_mode,closing_day,salary,social_security_pct,hazard_pct,food_allowance").eq("user_id", userId).maybeSingle(),
+    supabase.from("overtime_settings").select("saturday_mode,closing_day,salary,social_security_pct,hazard_pct,food_allowance,work_start,work_end,lunch_minutes").eq("user_id", userId).maybeSingle(),
     supabase.from("overtime_closing_overrides").select("month,closing_day").eq("user_id", userId),
   ]);
   if (settings.error || overrides.error) throw new Error("Não foi possível carregar a configuração.");
@@ -29,7 +29,7 @@ async function loadSettings(supabase: Db, userId: string): Promise<OvertimeSetti
   for (const row of (overrides.data ?? []) as { month: string; closing_day: number }[]) closingOverrides[row.month] = row.closing_day;
   return { saturdayMode: saturdayModeSchema.parse(settings.data?.saturday_mode ?? "50"), closingDay: closingDaySchema.parse(settings.data?.closing_day ?? 10), closingOverrides, pay: settings.data ? {
     salary: Number(settings.data.salary), socialSecurityPct: Number(settings.data.social_security_pct), hazardPct: Number(settings.data.hazard_pct), foodAllowance: Number(settings.data.food_allowance),
-  } : { ...DEFAULT_PAY } };
+  } : { ...DEFAULT_PAY }, shift: settings.data ? { start: settings.data.work_start, end: settings.data.work_end, lunchMinutes: Number(settings.data.lunch_minutes) } : { ...DEFAULT_SHIFT } };
 }
 async function periodBounds(supabase: Db, userId: string, month: string) {
   const settings = await loadSettings(supabase, userId);
@@ -68,6 +68,16 @@ export const savePay = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("overtime_settings").upsert({ user_id: context.userId, salary: data.salary, social_security_pct: data.socialSecurityPct, hazard_pct: data.hazardPct, food_allowance: data.foodAllowance, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
     if (error) throw new Error("Não foi possível salvar o salário.");
+    return { success: true };
+  });
+
+const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+export const saveShift = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ start: timeSchema, end: timeSchema, lunchMinutes: z.number().int().min(0).max(600) }).refine((v) => v.end > v.start, "A saída deve ser depois do início.").parse(input))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.from("overtime_settings").upsert({ user_id: context.userId, work_start: data.start, work_end: data.end, lunch_minutes: data.lunchMinutes, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    if (error) throw new Error("Não foi possível salvar o turno.");
     return { success: true };
   });
 

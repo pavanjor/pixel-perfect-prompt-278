@@ -10,11 +10,11 @@ import { useAccount } from "./account-provider";
 import { AccountDialog } from "./account-dialog";
 import { OvertimeReport } from "./overtime-report";
 import { deliverFile } from "@/lib/download-file";
-import { calculateDay, calculateSalary, DEFAULT_DEPARTURE, closingMonth, currency, DEFAULT_SATURDAY_MODE, DEFAULT_CLOSING_DAY, formatMinutes, hourlyRates, DEFAULT_PAY, localDate, localTime, monthLabel, periodLabel, closingResolver, closingDayOf, type DayRecord, type DayType, type SaturdayMode, type GeoPoint, type PaySettings } from "@/lib/overtime";
+import { calculateDay, calculateSalary, DEFAULT_DEPARTURE, closingMonth, currency, DEFAULT_SATURDAY_MODE, DEFAULT_CLOSING_DAY, formatMinutes, hourlyRates, DEFAULT_PAY, DEFAULT_SHIFT, localDate, localTime, monthLabel, periodLabel, closingResolver, closingDayOf, type DayRecord, type DayType, type SaturdayMode, type GeoPoint, type PaySettings, type ShiftSettings } from "@/lib/overtime";
 import { currentPosition, mapUrl } from "@/lib/geolocation";
 import { flushQueue, periodDays, queueOp, readQueue, readSettings, storePeriod, storeSettings, type PendingOp } from "@/lib/offline-store";
 import { monthBounds } from "@/lib/overtime";
-import { saveClosingOverride, clearMonth, deleteDay, getSettings, listDays, saveDay, saveSettings, savePay } from "@/lib/overtime.functions";
+import { saveClosingOverride, clearMonth, deleteDay, getSettings, listDays, saveDay, saveSettings, savePay, saveShift } from "@/lib/overtime.functions";
 
 export function OvertimeTracker() {
   const { user, ready } = useAccount();
@@ -44,6 +44,9 @@ export function OvertimeTracker() {
   const [payOpen, setPayOpen] = useState(false);
   const [payDraft, setPayDraft] = useState({ salary: "", socialSecurityPct: "", hazardPct: "", foodAllowance: "" });
   const persistPay = useServerFn(savePay);
+  const persistShift = useServerFn(saveShift);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shiftDraft, setShiftDraft] = useState({ start: "", end: "", lunch: "" });
   const fetchDays = useServerFn(listDays);
   const persistDay = useServerFn(saveDay);
   const removeDay = useServerFn(deleteDay);
@@ -122,8 +125,11 @@ export function OvertimeTracker() {
   const saturdayMode = user ? (settingsQuery.data?.saturdayMode ?? DEFAULT_SATURDAY_MODE) : DEFAULT_SATURDAY_MODE;
   const days = user ? (daysQuery.data ?? []) : [];
   const pay: PaySettings = user ? (settingsQuery.data?.pay ?? DEFAULT_PAY) : DEFAULT_PAY;
+  const shift: ShiftSettings = user ? (settingsQuery.data?.shift ?? DEFAULT_SHIFT) : DEFAULT_SHIFT;
+  const lunchLabel = `${Math.floor(shift.lunchMinutes / 60)}h${String(shift.lunchMinutes % 60).padStart(2, "0")}`;
+  useEffect(() => { if (departureMode === "fixed") setDeparture(shift.end); }, [shift.end, departureMode]);
   const rates = hourlyRates(pay.salary);
-  const calculated = days.map((day) => ({ ...day, result: calculateDay(day, { saturdayMode, salary: pay.salary }) }));
+  const calculated = days.map((day) => ({ ...day, result: calculateDay(day, { saturdayMode, salary: pay.salary, shift }) }));
   const total50 = calculated.filter((day) => day.result.rate === 50).reduce((total, day) => total + day.result.minutes, 0);
   const total100 = calculated.filter((day) => day.result.rate === 100).reduce((total, day) => total + day.result.minutes, 0);
   const value50 = total50 / 60 * rates.h50;
@@ -133,7 +139,7 @@ export function OvertimeTracker() {
   const salaryMoney = (value: number) => showSalary ? currency(value) : "••••••";
   const visible = calculated.filter((day) => filter === "todos" || String(day.result.rate) === filter);
   let preview = null;
-  try { if (date && arrival && departure) preview = calculateDay({ date, arrival, departure, type }, { saturdayMode, salary: pay.salary }); } catch { /* Validation is shown on submit. */ }
+  try { if (date && arrival && departure) preview = calculateDay({ date, arrival, departure, type }, { saturdayMode, salary: pay.salary, shift }); } catch { /* Validation is shown on submit. */ }
   const busy = saving || deleting;
   const loading = !ready || (Boolean(user) && daysQuery.isPending);
   const hasExisting = days.some((day) => day.date === date);
@@ -144,11 +150,11 @@ export function OvertimeTracker() {
     setPdf(null); setPdfError(false);
     if (!printOpen || !reportReady || !daysQuery.data) return;
     const records = daysQuery.data;
-    void import("@/lib/overtime-pdf").then(({ createOvertimePdf }) => createOvertimePdf(month, records, saturdayMode, closing, pay.salary)).then((blob) => {
+    void import("@/lib/overtime-pdf").then(({ createOvertimePdf }) => createOvertimePdf(month, records, saturdayMode, closing, pay.salary, shift)).then((blob) => {
       if (!cancelled) setPdf({ blob, month, days: records, mode: saturdayMode });
     }).catch(() => { if (!cancelled) setPdfError(true); });
     return () => { cancelled = true; };
-  }, [printOpen, reportReady, month, daysQuery.data, saturdayMode, closingSignature, pay.salary]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [printOpen, reportReady, month, daysQuery.data, saturdayMode, closingSignature, pay.salary, shift.start, shift.end]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function changeSaturdayMode(mode: SaturdayMode) { await changeSettings({ saturdayMode: mode, closingDay }, "Configuração de sábado atualizada."); }
   async function changeClosingDay(day: number) {
@@ -204,6 +210,25 @@ export function OvertimeTracker() {
     } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível salvar o salário."); }
     finally { setSettingsSaving(false); }
   }
+  function openSettings() {
+    if (!user) { setAccountOpen(true); return; }
+    setShiftDraft({ start: shift.start, end: shift.end, lunch: String(shift.lunchMinutes) });
+    setSettingsOpen(true);
+  }
+  async function submitShift(event: FormEvent) {
+    event.preventDefault();
+    const next = { start: shiftDraft.start, end: shiftDraft.end, lunchMinutes: Number(shiftDraft.lunch) };
+    if (!next.start || !next.end || next.end <= next.start) { toast.error("A saída do turno deve ser depois do início."); return; }
+    if (!Number.isInteger(next.lunchMinutes) || next.lunchMinutes < 0 || next.lunchMinutes > 600) { toast.error("Informe o almoço em minutos."); return; }
+    setSettingsSaving(true);
+    try {
+      await persistShift({ data: next });
+      queryClient.setQueryData(settingsKey, (old: typeof settingsQuery.data) => old ? { ...old, shift: next } : old);
+      await queryClient.invalidateQueries({ queryKey: settingsKey });
+      toast.success("Turno atualizado.");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível salvar o turno."); }
+    finally { setSettingsSaving(false); }
+  }
   function navigateMonth(delta: number) {
     if (!month) return;
     const next = new Date(`${month}-01T12:00:00`);
@@ -211,7 +236,7 @@ export function OvertimeTracker() {
     setMonth(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`);
     setFilter("todos");
   }
-  function resetForm() { setDate(today); setArrival(localTime()); setArrivalMode("auto"); setDeparture(DEFAULT_DEPARTURE); setDepartureMode("fixed"); setType("auto"); setEditing(false); setEditingLocation(null); setFormError(""); }
+  function resetForm() { setDate(today); setArrival(localTime()); setArrivalMode("auto"); setDeparture(shift.end); setDepartureMode("fixed"); setType("auto"); setEditing(false); setEditingLocation(null); setFormError(""); }
   async function submit(event: FormEvent) {
     event.preventDefault(); setFormError("");
     if (!user) { setAccountOpen(true); return; }
@@ -255,11 +280,11 @@ export function OvertimeTracker() {
     {user && (!online || pendingCount > 0) && <div className="offline-banner" role="status">{online ? `Enviando ${pendingCount} lançamento(s) feito(s) sem internet…` : `Sem internet · os lançamentos ficam salvos no celular${pendingCount ? ` (${pendingCount} aguardando envio)` : ""}.`}</div>}
     <header className="topbar">
       <div className="brand"><span className="brand-symbol"><Clock3 size={20} strokeWidth={2} /></span><span>MINHAS HORAS EXTRAS</span></div>
-      <Button variant="outline" className="account-button" onClick={() => setAccountOpen(true)}><UserRound />{user ? "Minha conta" : "Entrar"}</Button>
+      <div className="flex items-center gap-2"><Button variant="ghost" size="icon" aria-label="Configurações" title="Configurações" onClick={openSettings}><Settings2 /></Button><Button variant="outline" className="account-button" onClick={() => setAccountOpen(true)}><UserRound />{user ? "Minha conta" : "Entrar"}</Button></div>
     </header>
     <main>
       <div className="page-heading">
-        <div><p className="eyebrow">SEU TEMPO TEM VALOR</p><h1>Minhas horas extras</h1><div className="shift-meta"><span><Clock3 size={14} /> Turno 08:00 às 17:20</span><span><Coffee size={14} /> Almoço 1h30 · seg a sex</span></div></div>
+        <div><p className="eyebrow">SEU TEMPO TEM VALOR</p><h1>Minhas horas extras</h1><button type="button" className="shift-meta" onClick={openSettings} aria-label="Editar turno e almoço"><span><Clock3 size={14} /> Turno {shift.start} às {shift.end}</span><span><Coffee size={14} /> Almoço {lunchLabel} · seg a sex</span><Pencil size={13} /></button></div>
          <div className="month-picker"><Button variant="ghost" size="icon" aria-label="Mês anterior" title="Mês anterior" onClick={() => navigateMonth(-1)}><ChevronLeft /></Button><div className="text-center"><strong>{month ? monthLabel(month) : "Mês atual"}</strong><span className="block text-xs text-muted-foreground">Fechamento dia {month ? closingDayOf(month, closing) : closingDay}{month && overrides[month] ? " · exceção" : ""}</span></div><Button variant="ghost" size="icon" aria-label="Próximo mês" title="Próximo mês" onClick={() => navigateMonth(1)}><ChevronRight /></Button></div>
       </div>
       <div className="dashboard-grid">
@@ -268,15 +293,11 @@ export function OvertimeTracker() {
           <form onSubmit={submit}>
             <label className="field-label" htmlFor="work-date"><CalendarDays /> Data do trabalho</label>
             <Input className="tracker-input" id="work-date" type="date" value={date} disabled={editing || busy} required onChange={(event) => setDate(event.target.value)} />
-            <div className="time-fields"><div><label className="field-label" htmlFor="arrival"><ArrowDownToLine /> Chegada</label><Input className="tracker-input" id="arrival" type="time" value={arrival} readOnly={arrivalMode === "auto"} disabled={type === "folga" || busy} required onChange={(event) => setArrival(event.target.value)} /><div className="time-mode" aria-label="Modo de entrada"><Button type="button" variant={arrivalMode === "auto" ? "secondary" : "ghost"} aria-pressed={arrivalMode === "auto"} disabled={busy || type === "folga"} onClick={() => { setArrivalMode("auto"); setArrival(localTime()); }}><Clock3 /> Agora</Button><Button type="button" variant={arrivalMode === "manual" ? "secondary" : "ghost"} aria-pressed={arrivalMode === "manual"} disabled={busy || type === "folga"} onClick={() => setArrivalMode("manual")}><Pencil /> Manual</Button></div></div><div><label className="field-label" htmlFor="departure"><ArrowUpFromLine /> Saída</label><Input className="tracker-input" id="departure" type="time" value={departure} readOnly={departureMode === "fixed"} disabled={type === "folga" || busy} required onChange={(event) => setDeparture(event.target.value)} /><div className="time-mode" aria-label="Modo de saída"><Button type="button" variant={departureMode === "fixed" ? "secondary" : "ghost"} aria-pressed={departureMode === "fixed"} disabled={busy || type === "folga"} onClick={() => { setDepartureMode("fixed"); setDeparture(DEFAULT_DEPARTURE); }}>17:20</Button><Button type="button" variant={departureMode === "manual" ? "secondary" : "ghost"} aria-pressed={departureMode === "manual"} disabled={busy || type === "folga"} onClick={() => setDepartureMode("manual")}><Pencil /> Manual</Button></div></div></div>
+            <div className="time-fields"><div><label className="field-label" htmlFor="arrival"><ArrowDownToLine /> Chegada</label><Input className="tracker-input" id="arrival" type="time" value={arrival} readOnly={arrivalMode === "auto"} disabled={type === "folga" || busy} required onChange={(event) => setArrival(event.target.value)} /><div className="time-mode" aria-label="Modo de entrada"><Button type="button" variant={arrivalMode === "auto" ? "secondary" : "ghost"} aria-pressed={arrivalMode === "auto"} disabled={busy || type === "folga"} onClick={() => { setArrivalMode("auto"); setArrival(localTime()); }}><Clock3 /> Agora</Button><Button type="button" variant={arrivalMode === "manual" ? "secondary" : "ghost"} aria-pressed={arrivalMode === "manual"} disabled={busy || type === "folga"} onClick={() => setArrivalMode("manual")}><Pencil /> Manual</Button></div></div><div><label className="field-label" htmlFor="departure"><ArrowUpFromLine /> Saída</label><Input className="tracker-input" id="departure" type="time" value={departure} readOnly={departureMode === "fixed"} disabled={type === "folga" || busy} required onChange={(event) => setDeparture(event.target.value)} /><div className="time-mode" aria-label="Modo de saída"><Button type="button" variant={departureMode === "fixed" ? "secondary" : "ghost"} aria-pressed={departureMode === "fixed"} disabled={busy || type === "folga"} onClick={() => { setDepartureMode("fixed"); setDeparture(shift.end); }}>{shift.end}</Button><Button type="button" variant={departureMode === "manual" ? "secondary" : "ghost"} aria-pressed={departureMode === "manual"} disabled={busy || type === "folga"} onClick={() => setDepartureMode("manual")}><Pencil /> Manual</Button></div></div></div>
             <label className="gps-toggle"><input type="checkbox" checked={saveGps} disabled={busy} onChange={(event) => toggleGps(event.target.checked)} /><MapPin /> Salvar localização GPS no registro</label>
             {editing && editingLocation && <p className="settings-note">Localização registrada mantida.</p>}
             <label className="field-label" htmlFor="day-type">Tipo do dia</label>
-            <select className="day-select" id="day-type" value={type} disabled={busy} onChange={(event) => setType(event.target.value as DayType)}><option value="auto">Automático · Seg a Sex 50% / Dom e feriado 100%</option><option value="feriado">Feriado · 100%</option><option value="folga">Folga / Não trabalhei</option></select>
-            <div className="saturday-setting"><label className="field-label" htmlFor="saturday-mode"><Settings2 /> Sábado trabalhado</label><select className="day-select" id="saturday-mode" value={saturdayMode} disabled={!ready || !user || busy || settingsSaving || settingsQuery.isPending} onChange={(event) => void changeSaturdayMode(event.target.value as SaturdayMode)}><option value="50">Contar o dia inteiro a 50%</option><option value="100">Contar o dia inteiro a 100%</option><option value="none">Não contabilizar</option></select><p className="settings-note">{settingsSaving ? "Salvando configuração…" : settingsQuery.isError ? "Não foi possível carregar sua configuração." : user ? "A escolha vale para todos os sábados lançados." : "Entre na sua conta para alterar esta configuração."}</p></div>
-            <div className="saturday-setting"><label className="field-label" htmlFor="closing-day"><CalendarCheck2 /> Fechamento padrão do mês</label><select className="day-select" id="closing-day" value={closingDay} disabled={!ready || !user || busy || settingsSaving || settingsQuery.isPending} onChange={(event) => void changeClosingDay(Number(event.target.value))}>{Array.from({ length: 31 }, (_, index) => index + 1).map((day) => <option key={day} value={day}>Todo dia {day}</option>)}</select>
-              <label className="field-label mt-3" htmlFor="month-closing"><CalendarDays /> Fechamento de {month ? monthLabel(month) : "este mês"}</label><select className="day-select" id="month-closing" value={month && overrides[month] ? String(overrides[month]) : "default"} disabled={!ready || !user || !month || busy || settingsSaving || settingsQuery.isPending} onChange={(event) => void changeMonthClosing(event.target.value)}><option value="default">Igual ao padrão · dia {closingDay}</option>{Array.from({ length: 31 }, (_, index) => index + 1).map((day) => <option key={day} value={day}>Só este mês · dia {day}</option>)}</select>
-              <p className="settings-note">{user ? (month ? `Período: ${periodLabel(month, closing)}. Meses com menos dias fecham no último dia.` : "") : "Entre na sua conta para alterar o fechamento."}</p></div>
+            <select className="day-select" id="day-type" value={type} disabled={busy} onChange={(event) => setType(event.target.value as DayType)}><option value="auto">Automático pela data</option><option value="feriado">Feriado · 100%</option><option value="folga">Folga / Não trabalhei</option></select>
             <div className="calculation-preview"><span>{preview?.rate === 100 ? "100% · sem desconto de almoço" : preview?.rate === 0 ? (type === "folga" ? "Dia de folga" : "Sábado não contabilizado") : date && new Date(`${date}T12:00:00`).getDay() === 6 ? "Sábado · dia inteiro a 50%" : "Prévia de horas extras · 50%"}</span><strong>{preview ? `${formatMinutes(preview.minutes)} · ${overtimeMoney(preview.value)}` : "—"}</strong></div>
             <Button className="save-button" type="submit" disabled={!ready || busy || !date}>{saving ? <Loader2 className="animate-spin" /> : <Check />}{saving ? (saveGps && !editing ? "Obtendo localização…" : "Salvando…") : editing || hasExisting ? "Atualizar dia" : "Salvar dia"}</Button>
             {editing && <Button variant="ghost" className="w-full mt-2" onClick={resetForm} type="button"><X /> Cancelar edição</Button>}
@@ -314,7 +335,20 @@ export function OvertimeTracker() {
         {([["salary", "Salário Base (R$)"], ["socialSecurityPct", "Previdência (% do base)"], ["hazardPct", "Periculosidade (% do base)"], ["foodAllowance", "Auxílio alimentação (R$ de desconto)"]] as const).map(([field, label]) => <div key={field}><label className="field-label" htmlFor={`pay-${field}`}>{label}</label><Input className="tracker-input" id={`pay-${field}`} inputMode="decimal" value={payDraft[field]} onChange={(event) => setPayDraft((d) => ({ ...d, [field]: event.target.value }))} required /></div>)}
         <Button className="save-button" type="submit" disabled={settingsSaving}>{settingsSaving ? <Loader2 className="animate-spin" /> : <Check />} Salvar</Button>
       </form></DialogContent></Dialog>
-    <OvertimeReport month={month} days={days} saturdayMode={saturdayMode} closingDay={closing} salary={pay.salary} />
+    <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}><DialogContent className="account-modal settings-modal"><DialogHeader><DialogTitle>Configurações</DialogTitle><DialogDescription>Turno, sábados e fechamento do mês.</DialogDescription></DialogHeader>
+      <form className="settings-group" onSubmit={submitShift}><h3><Clock3 /> Turno de segunda a sexta</h3>
+        <div className="grid grid-cols-3 gap-2"><div><label className="field-label" htmlFor="shift-start">Início</label><Input className="tracker-input" id="shift-start" type="time" value={shiftDraft.start} onChange={(e) => setShiftDraft((d) => ({ ...d, start: e.target.value }))} required /></div><div><label className="field-label" htmlFor="shift-end">Saída</label><Input className="tracker-input" id="shift-end" type="time" value={shiftDraft.end} onChange={(e) => setShiftDraft((d) => ({ ...d, end: e.target.value }))} required /></div><div><label className="field-label" htmlFor="shift-lunch">Almoço (min)</label><Input className="tracker-input" id="shift-lunch" inputMode="numeric" value={shiftDraft.lunch} onChange={(e) => setShiftDraft((d) => ({ ...d, lunch: e.target.value }))} required /></div></div>
+        <p className="settings-note">Conta como hora extra o que passar antes do início ou depois da saída.</p>
+        <Button type="submit" variant="secondary" className="w-full" disabled={settingsSaving}>{settingsSaving ? <Loader2 className="animate-spin" /> : <Check />} Salvar turno</Button>
+      </form>
+      <div className="settings-group">
+            <div className="saturday-setting"><label className="field-label" htmlFor="saturday-mode"><Settings2 /> Sábado trabalhado</label><select className="day-select" id="saturday-mode" value={saturdayMode} disabled={!ready || !user || busy || settingsSaving || settingsQuery.isPending} onChange={(event) => void changeSaturdayMode(event.target.value as SaturdayMode)}><option value="50">Contar o dia inteiro a 50%</option><option value="100">Contar o dia inteiro a 100%</option><option value="none">Não contabilizar</option></select><p className="settings-note">{settingsSaving ? "Salvando configuração…" : settingsQuery.isError ? "Não foi possível carregar sua configuração." : user ? "A escolha vale para todos os sábados lançados." : "Entre na sua conta para alterar esta configuração."}</p></div>
+            <div className="saturday-setting"><label className="field-label" htmlFor="closing-day"><CalendarCheck2 /> Fechamento padrão do mês</label><select className="day-select" id="closing-day" value={closingDay} disabled={!ready || !user || busy || settingsSaving || settingsQuery.isPending} onChange={(event) => void changeClosingDay(Number(event.target.value))}>{Array.from({ length: 31 }, (_, index) => index + 1).map((day) => <option key={day} value={day}>Todo dia {day}</option>)}</select>
+              <label className="field-label mt-3" htmlFor="month-closing"><CalendarDays /> Fechamento de {month ? monthLabel(month) : "este mês"}</label><select className="day-select" id="month-closing" value={month && overrides[month] ? String(overrides[month]) : "default"} disabled={!ready || !user || !month || busy || settingsSaving || settingsQuery.isPending} onChange={(event) => void changeMonthClosing(event.target.value)}><option value="default">Igual ao padrão · dia {closingDay}</option>{Array.from({ length: 31 }, (_, index) => index + 1).map((day) => <option key={day} value={day}>Só este mês · dia {day}</option>)}</select>
+              <p className="settings-note">{user ? (month ? `Período: ${periodLabel(month, closing)}. Meses com menos dias fecham no último dia.` : "") : "Entre na sua conta para alterar o fechamento."}</p></div>
+      </div>
+    </DialogContent></Dialog>
+    <OvertimeReport month={month} days={days} saturdayMode={saturdayMode} closingDay={closing} salary={pay.salary} shift={shift} />
     <Dialog open={Boolean(confirmation)} onOpenChange={(open) => { if (!open && !deleting) setConfirmation(null); }}><DialogContent className="account-modal"><DialogHeader><DialogTitle>{confirmation?.kind === "month" ? "Limpar este período?" : "Excluir este dia?"}</DialogTitle><DialogDescription>{confirmation?.kind === "month" ? `Todos os seus lançamentos de ${periodLabel(confirmation.month, closing)} serão excluídos.` : `O lançamento de ${confirmation?.kind === "day" ? new Date(`${confirmation.day.date}T12:00:00`).toLocaleDateString("pt-BR") : ""} será excluído.`} Essa ação não pode ser desfeita.</DialogDescription></DialogHeader><div className="confirmation-actions"><Button variant="outline" disabled={deleting} onClick={() => setConfirmation(null)}>Cancelar</Button><Button variant="destructive" disabled={deleting} onClick={confirmDelete}><Trash2 />{deleting ? "Excluindo…" : "Excluir"}</Button></div></DialogContent></Dialog>
   </div>;
 }

@@ -1,9 +1,9 @@
-import { calculateDay, currency, formatMinutes, hourlyRates, monthLabel, periodLabel, closingDayOf, type Closing, type DayRecord, type SaturdayMode } from "@/lib/overtime";
+import { calculateDay, currency, formatMinutes, hourlyRates, monthLabel, periodLabel, closingDayOf, type Closing, type DayRecord, type SaturdayMode, type ShiftSettings } from "@/lib/overtime";
 
-export function OvertimeReport({ month, days, saturdayMode, closingDay, salary }: { month: string; days: DayRecord[]; saturdayMode: SaturdayMode; closingDay: Closing; salary: number }) {
+export function OvertimeReport({ month, days, saturdayMode, closingDay, salary, shift }: { month: string; days: DayRecord[]; saturdayMode: SaturdayMode; closingDay: Closing; salary: number; shift?: ShiftSettings | undefined }) {
   const rates = hourlyRates(salary);
   if (!month) return null;
-  const rows = [...days].sort((a, b) => a.date.localeCompare(b.date)).map((day) => ({ ...day, result: calculateDay(day, { saturdayMode, salary }) }));
+  const rows = [...days].sort((a, b) => a.date.localeCompare(b.date)).map((day) => ({ ...day, result: calculateDay(day, { saturdayMode, salary, shift }) }));
   const total50 = rows.filter((day) => day.result.rate === 50).reduce((sum, day) => sum + day.result.minutes, 0);
   const total100 = rows.filter((day) => day.result.rate === 100).reduce((sum, day) => sum + day.result.minutes, 0);
   return <section className="print-report" aria-label="Histórico para impressão">

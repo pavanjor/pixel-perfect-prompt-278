@@ -1,7 +1,7 @@
 import { PDFDocument, StandardFonts } from "pdf-lib";
-import { calculateDay, currency, formatMinutes, hourlyRates, SALARY, monthLabel, periodLabel, closingDayOf, type Closing, type DayRecord, type SaturdayMode } from "./overtime";
+import { calculateDay, currency, formatMinutes, hourlyRates, SALARY, monthLabel, periodLabel, closingDayOf, type Closing, type DayRecord, type SaturdayMode, type ShiftSettings } from "./overtime";
 
-export async function createOvertimePdf(month: string, days: DayRecord[], saturdayMode: SaturdayMode, closingDay: Closing = 10, salary = SALARY) {
+export async function createOvertimePdf(month: string, days: DayRecord[], saturdayMode: SaturdayMode, closingDay: Closing = 10, salary = SALARY, shift?: ShiftSettings) {
   const rates = hourlyRates(salary);
   const document = await PDFDocument.create();
   document.setTitle(`Minhas Horas Extras · ${monthLabel(month)}`);
@@ -30,7 +30,7 @@ export async function createOvertimePdf(month: string, days: DayRecord[], saturd
   let total100 = 0;
   for (const day of [...days].sort((a, b) => a.date.localeCompare(b.date))) {
     if (y < 90) newPage();
-    const result = calculateDay(day, { saturdayMode, salary });
+    const result = calculateDay(day, { saturdayMode, salary, shift });
     if (result.rate === 50) total50 += result.minutes;
     if (result.rate === 100) total100 += result.minutes;
     text(`${day.date.slice(8, 10)}/${day.date.slice(5, 7)}/${day.date.slice(0, 4)}`, 42, 9);

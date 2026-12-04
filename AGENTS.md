@@ -42,3 +42,4 @@ use the editor.
 - The service worker comes from vite-plugin-pwa and registers only via `src/lib/pwa-register.ts`, never in dev or Lovable previews, so previews never serve stale code.
 - Salary base, percentages and food deduction are per-account settings (overtime_settings); overtime hourly rates derive from the saved salary via hourlyRates, so every screen, report and PDF uses it.
 - GPS is captured once at save time (device geolocation, works offline) when the device-level toggle is on; edits keep the original location.
+- Weekday shift (start, end, lunch) is a per-account setting in overtime_settings passed to calculateDay as `shift`, so screen, print and PDF share it; account settings live in one Configurações dialog to keep the entry form short.

@@ -36,6 +36,13 @@
       "when": 1796290681726,
       "tag": "0004_gps_and_pay_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796344220697,
+      "tag": "0005_add_shift_settings",
+      "breakpoints": true
     }
   ]
 }

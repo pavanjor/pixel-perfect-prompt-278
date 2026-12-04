@@ -82,11 +82,14 @@ export type Database = {
           created_at: string
           food_allowance: number
           hazard_pct: number
+          lunch_minutes: number
           salary: number
           saturday_mode: string
           social_security_pct: number
           updated_at: string
           user_id: string
+          work_end: string
+          work_start: string
         }
         ComputedFields: never
         Insert: {
@@ -94,22 +97,28 @@ export type Database = {
           created_at?: string
           food_allowance?: number
           hazard_pct?: number
+          lunch_minutes?: number
           salary?: number
           saturday_mode?: string
           social_security_pct?: number
           updated_at?: string
           user_id: string
+          work_end?: string
+          work_start?: string
         }
         Update: {
           closing_day?: number
           created_at?: string
           food_allowance?: number
           hazard_pct?: number
+          lunch_minutes?: number
           salary?: number
           saturday_mode?: string
           social_security_pct?: number
           updated_at?: string
           user_id?: string
+          work_end?: string
+          work_start?: string
         }
         Relationships: []
       }

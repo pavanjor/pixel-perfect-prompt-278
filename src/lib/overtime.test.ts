@@ -127,3 +127,11 @@ describe("salário e descontos editáveis", () => {
     expect(calculateDay({ ...weekday, date: "2026-11-22" }, { salary: 3000 }).value).toBeCloseTo((620 / 60) * 30);
   });
 });
+
+describe("turno editável de segunda a sexta", () => {
+  const shift = { start: "07:00", end: "16:00", lunchMinutes: 60 };
+  it("conta extra antes do início e depois do fim do turno escolhido", () => {
+    expect(calculateDay({ ...weekday, arrival: "06:30", departure: "16:45" }, { shift }).minutes).toBe(75);
+    expect(calculateDay({ ...weekday, arrival: "07:00", departure: "16:00" }, { shift }).minutes).toBe(0);
+  });
+});
