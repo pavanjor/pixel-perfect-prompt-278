@@ -16,3 +16,7 @@
 - [x] Separar salário base, Previdência de 14%, Periculosidade de 30% e horas extras; testar o total.
 - [x] Conferir os controles e cálculos com a conta autorizada no celular e computador.
 - [x] Descontar auxílio alimentação de R$ 60,00 do salário base e testar o total.
+
+- [ ] Redesenhar as três abas fixas com temas claros e mascote animado da imagem.
+- [ ] Adicionar escolha local de dias, turno e almoço com cálculo compartilhado.
+- [ ] Verificar funções preservadas, impressão/PDF e apresentação no celular.

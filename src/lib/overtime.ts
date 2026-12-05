@@ -4,7 +4,7 @@ export const FOOD_ALLOWANCE_DEDUCTION = 60;
 export type PaySettings = { salary: number; socialSecurityPct: number; hazardPct: number; foodAllowance: number };
 export const DEFAULT_PAY: PaySettings = { salary: SALARY, socialSecurityPct: 14, hazardPct: 30, foodAllowance: FOOD_ALLOWANCE_DEDUCTION };
 /** Overtime hourly rates derived from the base salary (divisor 200h). */
-export function hourlyRates(salary = SALARY) { return { h50: (salary / 200) * 1.5, h100: (salary / 200) * 2 }; }
+export function hourlyRates(salary = SALARY, divisor = 200) { return { h50: (salary / divisor) * 1.5, h100: (salary / divisor) * 2 }; }
 export function calculateSalary(overtime: number, pay: PaySettings = DEFAULT_PAY) {
   const base = pay.salary;
   const socialSecurity = base * pay.socialSecurityPct / 100;
@@ -20,7 +20,7 @@ export const HOURLY_100 = (SALARY / 200) * 2;
 export const HOLIDAYS = ["2026-01-01", "2026-02-16", "2026-02-17", "2026-04-03", "2026-04-21", "2026-05-01", "2026-06-04", "2026-09-07", "2026-11-02", "2026-11-15", "2026-11-20", "2026-12-25"];
 export type DayType = "auto" | "feriado" | "folga";
 export type SaturdayMode = "50" | "100" | "none";
-export type ShiftSettings = { start: string; end: string; lunchMinutes: number };
+export type ShiftSettings = { start: string; end: string; lunchMinutes: number; workDays?: number[] };
 export const DEFAULT_SHIFT: ShiftSettings = { start: "08:00", end: DEFAULT_DEPARTURE, lunchMinutes: 90 };
 export type OvertimeSettings = { saturdayMode: SaturdayMode; closingDay: number; closingOverrides: Record<string, number>; pay?: PaySettings; shift?: ShiftSettings };
 export const DEFAULT_CLOSING_DAY = 10;
@@ -33,19 +33,20 @@ export function minutes(time: string) {
   const [hours = 0, mins = 0] = time.split(":").map(Number);
   return hours * 60 + mins;
 }
-export function calculateDay(day: DayInput, options: { saturdayMode?: SaturdayMode; salary?: number; shift?: ShiftSettings | undefined } = {}) {
-  const { h50, h100 } = hourlyRates(options.salary);
+export function calculateDay(day: DayInput, options: { saturdayMode?: SaturdayMode; salary?: number; divisor?: number; shift?: ShiftSettings | undefined } = {}) {
+  const { h50, h100 } = hourlyRates(options.salary, options.divisor);
   if (day.type === "folga") return { minutes: 0, rate: 0, value: 0 };
   const start = minutes(day.arrival);
   const end = minutes(day.departure);
   if (end <= start) throw new Error("A saída deve ser depois da chegada, no mesmo dia.");
   const weekday = new Date(`${day.date}T12:00:00`).getDay();
-  const fullRate = day.type === "feriado" || weekday === 0 || HOLIDAYS.includes(day.date);
+  const customDays = options.shift?.workDays;
+  const fullRate = day.type === "feriado" || HOLIDAYS.includes(day.date) || (customDays ? !customDays.includes(weekday) : weekday === 0);
   if (fullRate) {
     const overtime = end - start;
     return { minutes: overtime, rate: 100, value: (overtime / 60) * h100 };
   }
-  if (weekday === 6) {
+  if (weekday === 6 && !customDays) {
     const mode = options.saturdayMode ?? DEFAULT_SATURDAY_MODE;
     if (mode === "none") return { minutes: 0, rate: 0, value: 0 };
     const overtime = end - start;

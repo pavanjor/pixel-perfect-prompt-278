@@ -38,8 +38,10 @@ use the editor.
 - Keep closing-period boundaries and date-to-period selection in the shared overtime module so reads, totals, saves and period deletion use the same interval.
 - Render the print report from the selected period's complete authenticated records using shared calculations; print styles exclude controls and account dialogs to keep the output focused on history.
 - Generate PDF files from authenticated period data with pdf-lib, preparing blobs before the download click so mobile sharing keeps user activation and long reports paginate on row boundaries.
-- Offline: day records are mirrored on the device and changes made without internet are queued in `src/lib/offline-store.ts`, sent in order when the connection returns; settings changes still require internet to keep one source of truth.
+- Offline: day records are mirrored on the device and changes made without internet are queued in `src/lib/offline-store.ts`, sent in order when the connection returns; account salary and closing settings require internet, while device shift, divisor and theme preferences save locally.
 - The service worker comes from vite-plugin-pwa and registers only via `src/lib/pwa-register.ts`, never in dev or Lovable previews, so previews never serve stale code.
 - Salary base, percentages and food deduction are per-account settings (overtime_settings); overtime hourly rates derive from the saved salary via hourlyRates, so every screen, report and PDF uses it.
 - GPS is captured once at save time (device geolocation, works offline) when the device-level toggle is on; edits keep the original location.
-- Weekday shift (start, end, lunch) is a per-account setting in overtime_settings passed to calculateDay as `shift`, so screen, print and PDF share it; account settings live in one Configurações dialog to keep the entry form short.
+- Use validated, owner-scoped device shift preferences over the account shift when present; pass selected workDays, shift and divisor to shared calculations, print and PDF so offline customization stays consistent, while legacy Saturday modes apply only without custom workDays.
+- Keep the tracker’s three bottom tabs as local views in the dashboard so changing views preserves entry drafts, selected period, privacy and authenticated data.
+- Animate separated layers of the supplied mascot with CSS and honor reduced motion; success reactions occur only after a record is saved, not after failed requests.

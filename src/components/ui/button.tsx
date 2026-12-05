@@ -9,6 +9,8 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
+        sunshine: "bg-action text-action-foreground shadow-sm hover:bg-action/85",
+        warm: "text-action-ink hover:bg-action-soft",
         google: "bg-google-background text-google-foreground border border-google-border hover:bg-google-background/90",
         default: "bg-primary text-primary-foreground shadow hover:bg-primary/90",
         destructive: "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",

@@ -1,8 +1,8 @@
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { calculateDay, currency, formatMinutes, hourlyRates, SALARY, monthLabel, periodLabel, closingDayOf, type Closing, type DayRecord, type SaturdayMode, type ShiftSettings } from "./overtime";
 
-export async function createOvertimePdf(month: string, days: DayRecord[], saturdayMode: SaturdayMode, closingDay: Closing = 10, salary = SALARY, shift?: ShiftSettings) {
-  const rates = hourlyRates(salary);
+export async function createOvertimePdf(month: string, days: DayRecord[], saturdayMode: SaturdayMode, closingDay: Closing = 10, salary = SALARY, shift?: ShiftSettings, divisor = 200) {
+  const rates = hourlyRates(salary, divisor);
   const document = await PDFDocument.create();
   document.setTitle(`Minhas Horas Extras · ${monthLabel(month)}`);
   document.setLanguage("pt-BR");
@@ -15,7 +15,7 @@ export async function createOvertimePdf(month: string, days: DayRecord[], saturd
     text("Minhas Horas Extras", 42, 20, true); y -= 27;
     text(`Histórico · ${monthLabel(month)}`, 42, 13, true); y -= 23;
     text(`Período: ${periodLabel(month, closingDay)} · Fechamento dia ${closingDayOf(month, closingDay)}`, 42); y -= 18;
-    text(`Sábado trabalhado: ${saturdayMode === "none" ? "não contabilizado" : `${saturdayMode}%`}`, 42); y -= 32;
+    text(`${shift?.workDays ? `Dias de trabalho: ${shift.workDays.map((d) => ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"][d]).join(", ") || "nenhum"}` : `Sábado trabalhado: ${saturdayMode === "none" ? "não contabilizado" : `${saturdayMode}%`}`} · Divisor ${divisor}h`, 42); y -= 32;
     ["Data", "Chegada", "Saída", "Adicional", "Horas extras", "Valor"].forEach((value, index) => {
       const x = [42, 119, 177, 235, 358, 461][index];
       if (x !== undefined) text(value, x, 9, true);
@@ -30,7 +30,7 @@ export async function createOvertimePdf(month: string, days: DayRecord[], saturd
   let total100 = 0;
   for (const day of [...days].sort((a, b) => a.date.localeCompare(b.date))) {
     if (y < 90) newPage();
-    const result = calculateDay(day, { saturdayMode, salary, shift });
+    const result = calculateDay(day, { saturdayMode, salary, shift, divisor });
     if (result.rate === 50) total50 += result.minutes;
     if (result.rate === 100) total100 += result.minutes;
     text(`${day.date.slice(8, 10)}/${day.date.slice(5, 7)}/${day.date.slice(0, 4)}`, 42, 9);

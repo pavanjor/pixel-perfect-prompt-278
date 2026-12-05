@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closingResolver, calculateDay, calculateSalary, DEFAULT_DEPARTURE, FOOD_ALLOWANCE_DEDUCTION, localTime, closingMonth, monthBounds, HOURLY_50, HOURLY_100, SALARY } from "./overtime";
+import { closingResolver, calculateDay, calculateSalary, DEFAULT_DEPARTURE, FOOD_ALLOWANCE_DEDUCTION, localTime, closingMonth, monthBounds, hourlyRates, HOURLY_50, HOURLY_100, SALARY } from "./overtime";
 
 const weekday = { date: "2026-11-23", arrival: "07:00", departure: "17:20", type: "auto" as const };
 describe("horários e composição do salário", () => {
@@ -133,5 +133,34 @@ describe("turno editável de segunda a sexta", () => {
   it("conta extra antes do início e depois do fim do turno escolhido", () => {
     expect(calculateDay({ ...weekday, arrival: "06:30", departure: "16:45" }, { shift }).minutes).toBe(75);
     expect(calculateDay({ ...weekday, arrival: "07:00", departure: "16:00" }, { shift }).minutes).toBe(0);
+  });
+});
+
+describe("dias de trabalho personalizados", () => {
+  const shift = { start: "08:00", end: "17:20", lunchMinutes: 90, workDays: [1, 2, 3, 4, 5, 6] };
+  it("sábado selecionado conta só o que passa do turno a 50%", () => {
+    expect(calculateDay({ ...weekday, date: "2026-12-05", arrival: "06:26" }, { shift })).toEqual({ minutes: 94, rate: 50, value: 94 / 60 * HOURLY_50 });
+  });
+  it("sábado não selecionado conta o dia inteiro a 100% mesmo com opção antiga de 50%", () => {
+    expect(calculateDay({ ...weekday, date: "2026-12-05" }, { shift: { ...shift, workDays: [1, 2, 3, 4, 5] }, saturdayMode: "50" })).toEqual({ minutes: 620, rate: 100, value: 620 / 60 * HOURLY_100 });
+  });
+  it("dia útil não selecionado conta inteiro a 100% sem descontar almoço", () => {
+    expect(calculateDay(weekday, { shift: { ...shift, workDays: [2, 3, 4, 5] } }).minutes).toBe(620);
+    expect(calculateDay(weekday, { shift: { ...shift, workDays: [2, 3, 4, 5] } }).rate).toBe(100);
+  });
+  it("domingo selecionado conta extras fora do turno a 50%", () => {
+    expect(calculateDay({ ...weekday, date: "2026-12-06" }, { shift: { ...shift, workDays: [0] } }).rate).toBe(50);
+    expect(calculateDay({ ...weekday, date: "2026-12-06" }, { shift: { ...shift, workDays: [0] } }).minutes).toBe(60);
+  });
+  it("feriado continua a 100% mesmo em dia de trabalho selecionado", () => {
+    expect(calculateDay({ ...weekday, date: "2026-12-25" }, { shift }).rate).toBe(100);
+    expect(calculateDay({ ...weekday, type: "feriado" }, { shift }).minutes).toBe(620);
+  });
+  it("todos os dias desligados contam trabalho a 100%", () => {
+    expect(calculateDay(weekday, { shift: { ...shift, workDays: [] } }).rate).toBe(100);
+  });
+  it("divisor personalizado usa a mesma taxa nas horas calculadas", () => {
+    expect(hourlyRates(3000, 150).h50).toBe(30);
+    expect(calculateDay(weekday, { salary: 3000, divisor: 150 }).value).toBe(30);
   });
 });
