@@ -17,8 +17,8 @@
 - [x] Conferir os controles e cálculos com a conta autorizada no celular e computador.
 - [x] Descontar auxílio alimentação de R$ 60,00 do salário base e testar o total.
 
-- [ ] Redesenhar as três abas fixas com temas claros e mascote animado da imagem.
-- [ ] Adicionar escolha local de dias, turno e almoço com cálculo compartilhado.
-- [ ] Verificar funções preservadas, impressão/PDF e apresentação no celular.
+- [x] Redesenhar as telas com temas claros e mascote animado da imagem; navegação atual atualizada conforme o novo arquivo.
+- [x] Adicionar escolha local de dias, turno e almoço com cálculo compartilhado.
+- [x] Verificar registro, edição, exclusão, histórico para impressão, PDF e apresentação no celular e computador.
 
-- [ ] Aplicar o visual do arquivo enviado: cabeçalho menta, ilustração, resumo amarelo e quatro itens inferiores, sem alterar regras.
+- [x] Aplicar o visual do arquivo enviado: cabeçalho menta, ilustração, resumo amarelo e quatro itens inferiores, sem alterar regras.

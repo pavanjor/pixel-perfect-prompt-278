@@ -520,3 +520,142 @@ body { min-width: 320px; }
  .bottom-tabs { display: none !important; }
  .app-shell > .print-report { display: block !important; }
 }
+
+/* Requested mint-and-sunshine presentation; business calculations stay shared. */
+:root, .dark {
+ --background: oklch(1 0 0);
+ --foreground: oklch(0.245 0.016 150);
+ --primary: oklch(0.714 0.167 149);
+ --primary-foreground: oklch(0.22 0.035 150);
+ --secondary-foreground: oklch(0.49 0.115 153);
+ --primary-soft: oklch(0.895 0.062 145);
+ --bonus: oklch(0.858 0.136 83);
+ --bonus-soft: oklch(0.966 0.065 91);
+ --action: oklch(0.786 0.163 65);
+ --action-foreground: var(--foreground);
+ --action-ink: oklch(0.58 0.137 60);
+ --surface: oklch(0.979 0.003 150);
+ --muted-foreground: oklch(0.535 0.026 150);
+ --border: oklch(0.919 0.023 145);
+ --title-green: oklch(0.51 0.112 153);
+ --gradient-save: linear-gradient(105deg, var(--bonus), var(--action));
+ --gradient-hours: linear-gradient(90deg, var(--action), var(--primary));
+ --shadow-soft: 0 5px 22px oklch(0.45 0.06 145 / 9%);
+}
+:root[data-theme="mint"] { --background: oklch(0.98 0.013 145); --primary-soft: oklch(0.895 0.062 145); --action: oklch(0.786 0.163 65); --action-foreground: var(--foreground); }
+@media screen {
+ .app-shell { max-width: 800px; padding: 0 30px 115px; }
+ .mint-header { background: var(--primary-soft); margin: 0 -30px; padding: 0 30px; border-radius: 0 0 36px 36px; }
+ .topbar { height: 80px; gap: 12px; }
+ .brand { font-size: 14px; font-weight: 800; gap: 10px; }
+ .brand-symbol { width: 42px; height: 42px; border-radius: 50%; background: var(--bonus); color: var(--title-green); flex-shrink: 0; }
+ .topbar-actions { gap: 4px; }
+ .topbar-actions > button { height: 38px; width: 38px; border-radius: 50%; color: var(--foreground); }
+ .account-button { background: color-mix(in oklab, var(--card) 60%, transparent); border: 2px solid var(--card); padding: 0; }
+ .notification-button { position: relative; }
+ .notification-button i { position: absolute; width: 7px; height: 7px; background: var(--bonus); border-radius: 50%; top: 6px; right: 8px; border: 1px solid var(--primary-soft); }
+ .page-heading { min-height: 178px; padding: 4px 0 26px; gap: 4px; }
+ .eyebrow { color: var(--title-green); font-size: 11px; font-weight: 800; margin-bottom: 12px; }
+ .page-heading h1 { font-size: 34px; line-height: 1.2; max-width: 340px; }
+ .heading-copy { position: relative; flex: 1; }
+ .theme-switch { color: var(--title-green); height: 28px; width: 28px; margin-top: 3px; }
+ .header-illustration { display: flex; position: relative; width: 245px; height: 175px; align-items: flex-end; justify-content: flex-end; flex-shrink: 0; }
+ .header-person { width: 165px; height: 175px; object-fit: contain; position: absolute; left: 0; bottom: 0; }
+ .header-illustration .mascot-companion { z-index: 1; }
+ .header-illustration .mascot-scene, .header-illustration .mascot-button { width: 80px; height: 80px; }
+ .header-illustration .foliage-pot { height: 90px; width: 43px; margin-left: -6px; transform: scale(.8); transform-origin: bottom; }
+ .my-shift { background: var(--bonus-soft); border: 1px solid var(--bonus); border-radius: 20px; padding: 18px 20px; margin: 22px 0 12px; gap: 12px; }
+ .shift-details { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; min-width: 0; }
+ .shift-details > span { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 13px; font-weight: 700; }
+ .shift-details svg { width: 19px; height: 19px; color: var(--title-green); }
+ .shift-details > span:last-child svg { color: var(--action-ink); }
+ .shift-details small { display: inline; font-size: 11px; margin: 0; color: var(--muted-foreground); }
+ .shift-details i { width: 4px; height: 4px; border-radius: 50%; background: var(--action); }
+ .my-shift > button { width: 38px; min-height: 38px; border-radius: 50%; background: var(--action); padding: 0; flex-shrink: 0; color: var(--foreground); }
+ .month-picker { margin: 12px 0; padding: 4px 0; }
+ .month-name strong { color: var(--title-green); font-size: 14px; }
+ .month-name span { font-size: 10px; }
+ .month-picker button { width: 32px; height: 32px; box-shadow: none; }
+ .home-summary { margin: 0 0 24px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 20px 12px 22px; }
+ .home-summary h2 { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 800; color: var(--title-green); }
+ .home-summary h2 svg { width: 20px; height: 20px; }
+ .home-summary > p { text-align: center; font-size: 14px; font-weight: 650; margin: 15px 0 10px; }
+ .accumulated-hours { position: relative; background: var(--bonus-soft); border-radius: 20px; padding: 18px 24px; text-align: center; }
+ .accumulated-hours > svg { position: absolute; left: 25px; top: 23px; color: var(--action-ink); width: 26px; height: 26px; }
+ .accumulated-hours strong { display: block; font-size: 38px; font-weight: 800; line-height: 1.2; }
+ .accumulated-hours > span { display: block; font-size: 11px; margin: 10px 0 14px; color: var(--muted-foreground); }
+ .hours-meter { height: 8px; background: var(--gradient-hours); border-radius: 10px; margin: 0 8px 12px; }
+ .accumulated-hours small { color: var(--action-ink); font-size: 12px; font-weight: 700; }
+ .entry-form { padding: 26px; border: 1px solid var(--border); box-shadow: var(--shadow-soft); border-radius: 24px; }
+ .section-title { font-size: 22px; margin-bottom: 22px; }
+ .section-icon { background: transparent; width: 26px; height: 26px; }
+ .section-icon svg { width: 24px; height: 24px; color: var(--title-green); }
+ .field-label { font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--title-green); }
+ .tracker-input { height: 56px; font-size: 20px; background: var(--card); border: 1px solid var(--border); border-radius: 13px; }
+ .time-fields { gap: 18px; margin: 22px 0 16px; }
+ .time-fields > div:last-child .field-label { color: var(--action-ink); }
+ .time-mode { gap: 7px; }
+ .time-mode > button { font-size: 12px; height: 36px; border-radius: 10px; }
+ .time-mode > button[aria-pressed="false"] { color: var(--title-green); border-color: var(--primary-soft); background: var(--card); }
+ .gps-toggle { font-size: 13px; padding: 10px 0; gap: 8px; }
+ .day-select { background: var(--surface); height: 48px; }
+ .save-button { background: var(--gradient-save); color: var(--foreground); height: 58px; border-radius: 14px; font-size: 18px; margin-top: 22px; box-shadow: var(--shadow-soft); }
+ .save-button:has(.animate-spin) { background: var(--action-soft); }
+ .save-button:hover { filter: brightness(1.025); }
+ .calculation-preview { justify-content: center; color: var(--title-green); text-align: center; font-size: 11px; margin-top: 16px; gap: 5px 10px; }
+ .calculation-preview strong { font-size: 12px; color: var(--title-green); }
+ .form-note { margin-top: 10px; font-size: 10px; }
+ .salary-toolbar { gap: 10px; flex-wrap: wrap; }
+ .summary-heading .section-title svg { color: var(--title-green); }
+ .bottom-tabs { grid-template-columns: repeat(4,minmax(0,1fr)); bottom: 0; border-radius: 24px 24px 0 0; width: min(800px,100%); padding: 9px 12px calc(9px + env(safe-area-inset-bottom)); }
+ .bottom-tab { height: 58px; font-size: 12px; }
+ .bottom-tab.active { color: var(--title-green); }
+ .tab-icon { width: 46px; height: 28px; }
+ .app-footer { margin-top: 22px; }
+}
+@media screen and (max-width: 600px) {
+ .app-shell { padding: 0 18px 108px; }
+ .mint-header { margin: 0 -18px; padding: 0 18px; border-radius: 0 0 28px 28px; }
+ .topbar { height: 70px; gap: 7px; }
+ .brand { font-size: 10px; gap: 7px; }
+ .brand-symbol { width: 33px; height: 33px; }
+ .topbar-actions { gap: 1px; }
+ .topbar-actions > button { width: 29px; height: 31px; }
+ .topbar-actions svg { width: 17px; height: 17px; }
+ .page-heading { min-height: 150px; padding: 2px 0 20px; }
+ .page-heading h1 { font-size: 26px; max-width: 190px; }
+ .eyebrow { font-size: 9px; margin-bottom: 9px; }
+ .header-illustration { width: 155px; height: 140px; }
+ .header-person { width: 118px; height: 139px; left: -5px; }
+ .header-illustration .mascot-scene, .header-illustration .mascot-button { width: 58px; height: 58px; }
+ .header-illustration .foliage-pot { width: 30px; height: 78px; margin-left: -8px; transform: scale(.6); }
+ .my-shift { padding: 14px 12px; margin-top: 18px; gap: 7px; flex-wrap: nowrap; }
+ .shift-details { gap: 7px; }
+ .shift-details > span { font-size: 11px; gap: 5px; }
+ .shift-details > span svg { width: 15px; height: 15px; }
+ .shift-details small { font-size: 10px; }
+ .shift-details i { display: none; }
+ .my-shift > button { width: 32px; min-height: 32px; }
+ .home-summary { padding: 16px 4px 18px; margin-bottom: 18px; }
+ .home-summary h2 { font-size: 11px; gap: 7px; }
+ .home-summary > p { font-size: 12px; }
+ .accumulated-hours { padding: 17px 14px; }
+ .accumulated-hours strong { font-size: 34px; }
+ .accumulated-hours > svg { left: 15px; width: 21px; }
+ .accumulated-hours > span { font-size: 10px; line-height: 1.5; }
+ .entry-form { padding: 22px 18px; }
+ .section-title { font-size: 20px; }
+ .tracker-input { height: 52px; font-size: 19px; padding: 0 10px; }
+ .time-fields { gap: 12px; }
+ .time-mode { gap: 5px; }
+ .time-mode > button { font-size: 10px; padding: 0 4px; }
+ .gps-toggle { font-size: 11px; }
+ .save-button { font-size: 16px; }
+ .bottom-tab { font-size: 11px; }
+}
+@media screen and (max-width: 360px) {
+ .brand { font-size: 9px; }
+ .page-heading h1 { font-size: 23px; }
+ .header-illustration { width: 132px; }
+ .header-person { width: 104px; }
+}

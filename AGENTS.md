@@ -43,5 +43,5 @@ use the editor.
 - Salary base, percentages and food deduction are per-account settings (overtime_settings); overtime hourly rates derive from the saved salary via hourlyRates, so every screen, report and PDF uses it.
 - GPS is captured once at save time (device geolocation, works offline) when the device-level toggle is on; edits keep the original location.
 - Use validated, owner-scoped device shift preferences over the account shift when present; pass selected workDays, shift and divisor to shared calculations, print and PDF so offline customization stays consistent, while legacy Saturday modes apply only without custom workDays.
-- Keep the tracker’s three bottom tabs as local views in the dashboard so changing views preserves entry drafts, selected period, privacy and authenticated data.
+- Keep bottom navigation as local dashboard views (home, register, summary) with inline profile access and history reachable from summary, so navigation preserves drafts, period, privacy and authenticated data.
 - Animate separated layers of the supplied mascot with CSS and honor reduced motion; success reactions occur only after a record is saved, not after failed requests.

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowDownToLine, ArrowUpFromLine, CalendarDays, CalendarCheck2, ChevronLeft, ChevronRight, Clock3, Coffee, Check, Eye, EyeOff, Settings2, CircleDollarSign, ClipboardList, Download, Pencil, Plus, Printer, ShieldCheck, Trash2, UserRound, X, Loader2, Info, MapPin, Home, Wallet, Palette, RefreshCw, Sparkles } from "lucide-react";
+import { CalendarDays, CalendarCheck2, ChevronLeft, ChevronRight, Clock3, Coffee, Check, Eye, EyeOff, Settings2, CircleDollarSign, ClipboardList, Download, Pencil, Plus, Printer, ShieldCheck, Trash2, UserRound, X, Loader2, Info, MapPin, Home, Palette, RefreshCw, Sparkles, Share2, Bell, ChartNoAxesCombined } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useAccount } from "./account-provider";
 import { AccountDialog } from "./account-dialog";
 import { ClockMascot, type MascotMood } from "./clock-mascot";
+import headerCompanion from "@/assets/header-companion.png.asset.json";
 import { readDeviceShift, saveDeviceShift, readTheme, saveTheme, readDivisor, saveDivisor, type AppTheme } from "@/lib/device-preferences";
 import { OvertimeReport } from "./overtime-report";
 import { deliverFile } from "@/lib/download-file";
@@ -20,7 +21,7 @@ import { saveClosingOverride, clearMonth, deleteDay, getSettings, listDays, save
 
 export function OvertimeTracker() {
   const { user, ready } = useAccount();
-  const [activeTab, setActiveTab] = useState<"register" | "salary" | "days">("register");
+  const [activeTab, setActiveTab] = useState<"home" | "register" | "salary" | "days">("home");
   const [theme, setTheme] = useState<AppTheme>("material");
   const [deviceShift, setDeviceShift] = useState<ShiftSettings | null>(null);
   const [divisor, setDivisor] = useState(200);
@@ -83,8 +84,15 @@ export function OvertimeTracker() {
     const next = theme === "material" ? "mint" : "material";
     setTheme(next); try { saveTheme(next); } catch { toast.error("Não foi possível guardar o tema neste celular."); }
   }
-  function selectTab(tab: "register" | "salary" | "days") {
+  function selectTab(tab: "home" | "register" | "salary" | "days") {
     setActiveTab(tab); window.scrollTo({ top: 0, behavior: "instant" });
+  }
+  async function shareApp() {
+    try {
+      const url = window.location.origin;
+      if (navigator.share) await navigator.share({ title: "Minhas Horas Extras", url });
+      else { await navigator.clipboard.writeText(url); toast.success("Link copiado."); }
+    } catch (error) { if (!(error instanceof DOMException && error.name === "AbortError")) toast.error("Não foi possível compartilhar."); }
   }
   const settingsKey = ["overtime-settings", user?.id] as const;
   const settingsQuery = useQuery({
@@ -309,37 +317,40 @@ export function OvertimeTracker() {
 
   return <div className={`app-shell tab-${activeTab}`}>
     {user && (!online || pendingCount > 0) && <div className="offline-banner" role="status">{online ? `Enviando ${pendingCount} lançamento(s) feito(s) sem internet…` : `Sem internet · os lançamentos ficam salvos no celular${pendingCount ? ` (${pendingCount} aguardando envio)` : ""}.`}</div>}
+    <div className="mint-header">
     <header className="topbar">
-      <div className="brand"><span className="brand-symbol"><Clock3 size={20} /></span><span>Minhas Horas Extras</span></div>
-      <div className="topbar-actions"><Button variant="ghost" size="icon" aria-label="Alternar tema" title={theme === "material" ? "Usar tema verde menta" : "Usar tema Material You"} onClick={toggleTheme}><Palette /></Button><Button variant="ghost" size="icon" aria-label="Configurações" title="Configurações" onClick={openSettings}><Settings2 /></Button><Button variant="outline" className="account-button" onClick={() => setAccountOpen(true)}><UserRound /><span>{user ? "Minha conta" : "Entrar"}</span></Button></div>
+      <div className="brand"><span className="brand-symbol"><Clock3 size={23} /></span><span>MINHAS HORAS EXTRAS</span></div>
+      <div className="topbar-actions"><Button variant="ghost" size="icon" aria-label="Compartilhar aplicativo" title="Compartilhar" onClick={() => void shareApp()}><Share2 /></Button><Button variant="ghost" size="icon" className="notification-button" aria-label="Configurações" title="Configurações" onClick={openSettings}><Bell /><i /></Button><Button variant="outline" className="account-button" aria-label={user ? "Minha conta" : "Entrar"} title={user ? "Minha conta" : "Entrar"} onClick={() => setAccountOpen(true)}><UserRound /></Button></div>
     </header>
-    <main>
       <div className="page-heading">
-        <div className="heading-copy"><p className="eyebrow"><Sparkles size={14} /> {activeTab === "register" ? "UM DIA DE CADA VEZ" : activeTab === "salary" ? "SEU TEMPO TEM VALOR" : "CADA DIA CONTA"}</p><h1>{activeTab === "register" ? "Minhas Horas Extras" : activeTab === "salary" ? "Horas e salário" : "Dias lançados"}</h1><p className="heading-subtitle">{activeTab === "register" ? "Seu dia, no seu ritmo." : activeTab === "salary" ? "Um olhar sobre suas conquistas do mês." : "Sua jornada, organizada e pertinho de você."}</p></div>
-        <ClockMascot key={`heading-${mascotEvent}-${activeTab}`} mood={mascotMood} small={activeTab !== "register"} plant={activeTab === "register"} onClick={() => animateMascot("saved")} />
+        <div className="heading-copy"><p className="eyebrow">SEU TEMPO TEM VALOR</p><h1>{activeTab === "salary" ? "Horas e salário" : activeTab === "days" ? "Dias lançados" : "Minhas horas extras"}</h1><Button variant="ghost" size="icon" className="theme-switch" aria-label="Alternar tema" title={theme === "material" ? "Usar tema verde menta" : "Usar tema Material You"} onClick={toggleTheme}><Palette /></Button></div>
+        <div className="header-illustration"><img className="header-person" src={headerCompanion.url} alt="Bonequinho sorridente segurando um checklist" /><ClockMascot key={`heading-${mascotEvent}-${activeTab}`} mood={mascotMood} small plant onClick={() => animateMascot("thinking")} /></div>
       </div>
-      {activeTab === "register" && <section className="my-shift" aria-label="Meu turno"><div className="shift-icon"><Clock3 /></div><div className="shift-details"><h2>Meu turno</h2><p>{shift.start} às {shift.end}<span>Almoço {lunchLabel}</span></p><small>{workDaysLabel}</small></div><Button variant="warm" onClick={openShift}><Pencil /> Editar dias da semana</Button></section>}
+    </div>
+    <main>
+      {(activeTab === "home" || activeTab === "register") && <section className="my-shift" aria-label="Meu turno"><div className="shift-details"><span><Clock3 /> Turno {shift.start} às {shift.end}</span><i /><span><Coffee /> Almoço {lunchLabel}<small>• {workDaysLabel}</small></span></div><Button variant="sunshine" size="icon" title="Editar dias da semana e turno" aria-label="Editar dias da semana" onClick={openShift}><Pencil /></Button></section>}
       <div className="month-picker"><Button variant="ghost" size="icon" aria-label="Mês anterior" title="Mês anterior" onClick={() => navigateMonth(-1)}><ChevronLeft /></Button><div className="month-name"><CalendarDays size={18} /><div><strong>{month ? monthLabel(month) : "Mês atual"}</strong><span>Fechamento dia {month ? closingDayOf(month, closing) : closingDay}{month && overrides[month] ? " · exceção" : ""}</span></div></div><Button variant="ghost" size="icon" aria-label="Próximo mês" title="Próximo mês" onClick={() => navigateMonth(1)}><ChevronRight /></Button></div>
+      {activeTab === "home" && <section className="home-summary" aria-label="Resumo acumulado"><h2><CalendarDays /> RESUMO DE {month ? monthLabel(month).toLocaleUpperCase("pt-BR") : "STE MÊS"}</h2><p>Horas extras acumuladas</p><div className="accumulated-hours"><Sparkles /><strong>{loading ? "—" : `${Math.floor((total50 + total100) / 60)}h ${String((total50 + total100) % 60).padStart(2, "0")}min`}</strong><span>Total de horas extras este mês · Fechamento dia {month ? closingDayOf(month, closing) : closingDay}</span><div className="hours-meter"><span /><span /></div><small>{formatMinutes(total50)} a 50% · {formatMinutes(total100)} a 100%</small></div></section>}
       <div className="dashboard-grid">
-        <section className="entry-form" id="day-form" hidden={activeTab !== "register"}>
+        <section className="entry-form" id="day-form" hidden={activeTab !== "register" && activeTab !== "home"}>
           <h2 className="section-title"><span className="section-icon"><Plus /></span>{editing ? "Editar lançamento" : "Registrar dia"}</h2>
           <form onSubmit={submit}>
             <label className="field-label" htmlFor="work-date"><CalendarDays /> Data do trabalho</label>
             <Input className="tracker-input" id="work-date" type="date" value={date} disabled={editing || busy} required onChange={(event) => setDate(event.target.value)} />
-            <div className="time-fields"><div><label className="field-label" htmlFor="arrival"><ArrowDownToLine /> Chegada</label><Input className="tracker-input" id="arrival" type="time" value={arrival} readOnly={arrivalMode === "auto"} disabled={type === "folga" || busy} required onChange={(event) => setArrival(event.target.value)} /><div className="time-mode" aria-label="Modo de entrada"><Button type="button" variant={arrivalMode === "auto" ? "secondary" : "ghost"} aria-pressed={arrivalMode === "auto"} disabled={busy || type === "folga"} onClick={() => { setArrivalMode("auto"); setArrival(localTime()); }}><Clock3 /> Agora</Button><Button type="button" variant={arrivalMode === "manual" ? "secondary" : "ghost"} aria-pressed={arrivalMode === "manual"} disabled={busy || type === "folga"} onClick={() => setArrivalMode("manual")}><Pencil /> Manual</Button></div></div><div><label className="field-label" htmlFor="departure"><ArrowUpFromLine /> Saída</label><Input className="tracker-input" id="departure" type="time" value={departure} readOnly={departureMode === "fixed"} disabled={type === "folga" || busy} required onChange={(event) => setDeparture(event.target.value)} /><div className="time-mode" aria-label="Modo de saída"><Button type="button" variant={departureMode === "fixed" ? "secondary" : "ghost"} aria-pressed={departureMode === "fixed"} disabled={busy || type === "folga"} onClick={() => { setDepartureMode("fixed"); setDeparture(shift.end); }}>{shift.end}</Button><Button type="button" variant={departureMode === "manual" ? "secondary" : "ghost"} aria-pressed={departureMode === "manual"} disabled={busy || type === "folga"} onClick={() => setDepartureMode("manual")}><Pencil /> Manual</Button></div></div></div>
+            <div className="time-fields"><div><label className="field-label" htmlFor="arrival"><Clock3 /> Chegada</label><Input className="tracker-input" id="arrival" type="time" value={arrival} readOnly={arrivalMode === "auto"} disabled={type === "folga" || busy} required onChange={(event) => setArrival(event.target.value)} /><div className="time-mode" aria-label="Modo de entrada"><Button type="button" variant={arrivalMode === "auto" ? "default" : "outline"} aria-pressed={arrivalMode === "auto"} disabled={busy || type === "folga"} onClick={() => { setArrivalMode("auto"); setArrival(localTime()); }}><Clock3 /> Agora</Button><Button type="button" variant={arrivalMode === "manual" ? "default" : "outline"} aria-pressed={arrivalMode === "manual"} disabled={busy || type === "folga"} onClick={() => setArrivalMode("manual")}><Pencil /> Manual</Button></div></div><div><label className="field-label" htmlFor="departure"><Clock3 /> Saída</label><Input className="tracker-input" id="departure" type="time" value={departure} readOnly={departureMode === "fixed"} disabled={type === "folga" || busy} required onChange={(event) => setDeparture(event.target.value)} /><div className="time-mode" aria-label="Modo de saída"><Button type="button" variant={departureMode === "fixed" ? "default" : "outline"} aria-pressed={departureMode === "fixed"} disabled={busy || type === "folga"} onClick={() => { setDepartureMode("fixed"); setDeparture(shift.end); }}>{shift.end}</Button><Button type="button" variant={departureMode === "manual" ? "default" : "outline"} aria-pressed={departureMode === "manual"} disabled={busy || type === "folga"} onClick={() => setDepartureMode("manual")}><Pencil /> Manual</Button></div></div></div>
             <label className="gps-toggle"><input type="checkbox" checked={saveGps} disabled={busy} onChange={(event) => toggleGps(event.target.checked)} /><MapPin /> Salvar localização GPS no registro</label>
             {editing && editingLocation && <p className="settings-note">Localização registrada mantida.</p>}
             <label className="field-label" htmlFor="day-type">Tipo do dia</label>
             <select className="day-select" id="day-type" value={type} disabled={busy} onChange={(event) => setType(event.target.value as DayType)}><option value="auto">Automático pela data</option><option value="feriado">Feriado · 100%</option><option value="folga">Folga / Não trabalhei</option></select>
+            <Button className="save-button" variant={editing || hasExisting ? "default" : "sunshine"} type="submit" disabled={!ready || busy || !date}>{saving ? <Loader2 className="animate-spin" /> : <ClipboardList />}{saving ? (saveGps && !editing ? "Obtendo localização…" : "Salvando…") : editing || hasExisting ? "Atualizar dia" : "Salvar registro"}</Button>
             <div className="calculation-preview"><span>{preview?.rate === 100 ? "100% · sem desconto de almoço" : preview?.rate === 0 ? (type === "folga" ? "Dia de folga" : "Sábado não contabilizado") : !shift.workDays && date && new Date(`${date}T12:00:00`).getDay() === 6 ? "Sábado · dia inteiro a 50%" : "Prévia de horas extras · 50%"}</span><strong>{preview ? `${formatMinutes(preview.minutes)} · ${overtimeMoney(preview.value)}` : "—"}</strong></div>
-            <Button className="save-button" variant={editing || hasExisting ? "default" : "sunshine"} type="submit" disabled={!ready || busy || !date}>{saving ? <Loader2 className="animate-spin" /> : <Check />}{saving ? (saveGps && !editing ? "Obtendo localização…" : "Salvando…") : editing || hasExisting ? "Atualizar dia" : "Salvar registro"}</Button>
             {editing && <Button variant="ghost" className="w-full mt-2" onClick={resetForm} type="button"><X /> Cancelar edição</Button>}
             {formError && <p className="error-text" role="alert">{formError}</p>}
             <p className="form-note">{user ? "Seus lançamentos ficam salvos na sua conta e funcionam sem internet." : "Entre na sua conta para guardar os lançamentos."}</p>
           </form>
         </section>
         <section className="summary-section" aria-label="Resumo do mês" hidden={activeTab !== "salary"}>
-          <div className="salary-toolbar"><Button onClick={() => { const day = days.find((d) => d.date === date) ?? days[0]; animateMascot("thinking"); if (day) editDay(day); else selectTab("register"); }}><RefreshCw /> Atualizar dia</Button></div>
+          <div className="salary-toolbar"><Button variant="outline" onClick={() => selectTab("days")}><CalendarCheck2 /> Dias lançados</Button><Button onClick={() => { const day = days.find((d) => d.date === date) ?? days[0]; animateMascot("thinking"); if (day) editDay(day); else selectTab("register"); }}><RefreshCw /> Atualizar dia</Button></div>
           <div className="summary-heading"><h2 className="section-title"><CircleDollarSign /> Horas extras do mês</h2><Button variant="ghost" size="icon" aria-label={showOvertime ? "Ocultar valores de horas extras" : "Mostrar valores de horas extras"} title={showOvertime ? "Ocultar valores de horas extras" : "Mostrar valores de horas extras"} aria-pressed={showOvertime} onClick={() => setShowOvertime((value) => !value)}>{showOvertime ? <Eye /> : <EyeOff />}</Button></div>
           <div className="summary-grid">
             <article className="summary-stat"><span className="rate-label"><i className="rate-dot" /> ADICIONAL 50%</span><h3>{loading ? "—" : formatMinutes(total50)}</h3><p>{shift.workDays ? "Nos seus dias de trabalho" : saturdayMode === "50" ? "Segunda a sexta e sábados" : "Segunda a sexta"}</p><strong>{loading ? "—" : overtimeMoney(value50)}</strong></article>
@@ -361,7 +372,7 @@ export function OvertimeTracker() {
         </article>)}</div>}
       </section>
     </main>
-    <nav className="bottom-tabs" aria-label="Abas principais">{([{ id: "register", label: "Início", icon: Home }, { id: "salary", label: "Horas e salário", icon: Wallet }, { id: "days", label: "Dias lançados", icon: CalendarCheck2 }] as const).map(({ id, label, icon: Icon }) => <Button key={id} variant="ghost" className={`bottom-tab ${activeTab === id ? "active" : ""}`} aria-current={activeTab === id ? "page" : undefined} onClick={() => selectTab(id)}><span className="tab-icon"><Icon /></span><span>{label}</span></Button>)}</nav>
+    <nav className="bottom-tabs" aria-label="Abas principais">{([{ id: "home", label: "Início", icon: Home }, { id: "register", label: "Registrar", icon: Plus }, { id: "salary", label: "Resumo", icon: ChartNoAxesCombined }] as const).map(({ id, label, icon: Icon }) => <Button key={id} variant="ghost" className={`bottom-tab ${activeTab === id || id === "salary" && activeTab === "days" ? "active" : ""}`} aria-current={activeTab === id ? "page" : undefined} onClick={() => selectTab(id)}><span className="tab-icon"><Icon /></span><span>{label}</span></Button>)}<Button variant="ghost" className="bottom-tab" onClick={() => setAccountOpen(true)}><span className="tab-icon"><UserRound /></span><span>Perfil</span></Button></nav>
     <footer className="app-footer"><span><ShieldCheck size={12} /> Seus registros são privados.</span><span>Hora 50%: {overtimeMoney(rates.h50)} · Hora 100%: {overtimeMoney(rates.h100)}</span></footer>
     <AccountDialog open={accountOpen} onOpenChange={setAccountOpen} />
     <Dialog open={printOpen} onOpenChange={setPrintOpen}><DialogContent className="account-modal"><DialogHeader><DialogTitle>Histórico do mês</DialogTitle><DialogDescription>Histórico completo do período selecionado.</DialogDescription></DialogHeader><div><label className="field-label" htmlFor="print-month">Mês de fechamento</label><Input id="print-month" type="month" className="tracker-input" value={month} onChange={(event) => { if (event.target.value) { setMonth(event.target.value); setFilter("todos"); } }} /><p className="settings-note">{month ? periodLabel(month, closing) : ""}</p></div><p className="text-sm text-muted-foreground">{daysQuery.isFetching || settingsQuery.isFetching ? "Carregando histórico…" : daysQuery.isError || settingsQuery.isError ? "Não foi possível carregar o histórico." : `${days.length} dias lançados · ${overtimeMoney(value50 + value100)}`}</p><div className="grid grid-cols-2 gap-2"><Button variant="outline" disabled={!reportReady} onClick={() => window.print()}><Printer /> Imprimir</Button><Button disabled={!pdfReady} onClick={() => { if (pdfReady && pdf) void deliverFile(pdf.blob, `horas-extras-${month}.pdf`).catch(() => toast.error("Não foi possível exportar o PDF.")); }}>{!pdfReady && reportReady && !pdfError ? <Loader2 className="animate-spin" /> : <Download />} Exportar PDF</Button></div>{pdfError && <p className="error-text" role="alert">Não foi possível gerar o PDF. Feche e abra o histórico para tentar novamente.</p>}</DialogContent></Dialog>
