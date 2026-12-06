@@ -20,3 +20,5 @@
 - [ ] Redesenhar as três abas fixas com temas claros e mascote animado da imagem.
 - [ ] Adicionar escolha local de dias, turno e almoço com cálculo compartilhado.
 - [ ] Verificar funções preservadas, impressão/PDF e apresentação no celular.
+
+- [ ] Aplicar o visual do arquivo enviado: cabeçalho menta, ilustração, resumo amarelo e quatro itens inferiores, sem alterar regras.
