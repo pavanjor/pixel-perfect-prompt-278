@@ -9,7 +9,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useAccount } from "./account-provider";
 import { AccountDialog } from "./account-dialog";
 import { ClockMascot, type MascotMood } from "./clock-mascot";
-import headerCompanion from "@/assets/header-companion.png.asset.json";
 import { readDeviceShift, saveDeviceShift, readTheme, saveTheme, readDivisor, saveDivisor, type AppTheme } from "@/lib/device-preferences";
 import { OvertimeReport } from "./overtime-report";
 import { deliverFile } from "@/lib/download-file";
@@ -324,7 +323,7 @@ export function OvertimeTracker() {
     </header>
       <div className="page-heading">
         <div className="heading-copy"><p className="eyebrow">SEU TEMPO TEM VALOR</p><h1>{activeTab === "salary" ? "Horas e salário" : activeTab === "days" ? "Dias lançados" : "Minhas horas extras"}</h1><Button variant="ghost" size="icon" className="theme-switch" aria-label="Alternar tema" title={theme === "material" ? "Usar tema verde menta" : "Usar tema Material You"} onClick={toggleTheme}><Palette /></Button></div>
-        <div className="header-illustration"><img className="header-person" src={headerCompanion.url} alt="Bonequinho sorridente segurando um checklist" /><ClockMascot key={`heading-${mascotEvent}-${activeTab}`} mood={mascotMood} small plant onClick={() => animateMascot("thinking")} /></div>
+        <div className="header-illustration"><ClockMascot key={`heading-${mascotEvent}-${activeTab}`} mood={mascotMood} small plant onClick={() => animateMascot("thinking")} /></div>
       </div>
     </div>
     <main>
