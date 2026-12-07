@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAccount } from "./account-provider";
 import { AccountDialog } from "./account-dialog";
-import { ClockMascot, type MascotMood } from "./clock-mascot";
 import headerCompanion from "@/assets/header-companion.png.asset.json";
 import { readDeviceShift, saveDeviceShift, readTheme, saveTheme, readDivisor, saveDivisor, type AppTheme } from "@/lib/device-preferences";
 import { OvertimeReport } from "./overtime-report";
@@ -25,8 +24,6 @@ export function OvertimeTracker() {
   const [theme, setTheme] = useState<AppTheme>("material");
   const [deviceShift, setDeviceShift] = useState<ShiftSettings | null>(null);
   const [divisor, setDivisor] = useState(200);
-  const [mascotMood, setMascotMood] = useState<MascotMood>("idle");
-  const [mascotEvent, setMascotEvent] = useState(0);
   const [shiftOpen, setShiftOpen] = useState(false);
   const [workDaysDraft, setWorkDaysDraft] = useState<number[]>([1, 2, 3, 4, 5]);
   const owner = user?.id ?? "guest";
@@ -74,12 +71,6 @@ export function OvertimeTracker() {
   useEffect(() => { setTheme(readTheme()); }, []);
   useEffect(() => { setDeviceShift(readDeviceShift(owner)); setDivisor(readDivisor(owner)); }, [owner]);
   useEffect(() => { document.documentElement.dataset['theme'] = theme; }, [theme]);
-  useEffect(() => {
-    if (mascotMood === "idle") return;
-    const timeout = window.setTimeout(() => setMascotMood("idle"), mascotMood === "thinking" ? 1000 : 2800);
-    return () => window.clearTimeout(timeout);
-  }, [mascotMood, mascotEvent]);
-  function animateMascot(mood: MascotMood) { setMascotMood(mood); setMascotEvent((n) => n + 1); }
   function toggleTheme() {
     const next = theme === "material" ? "mint" : "material";
     setTheme(next); try { saveTheme(next); } catch { toast.error("Não foi possível guardar o tema neste celular."); }
@@ -278,7 +269,6 @@ export function OvertimeTracker() {
     try { calculateDay({ date, arrival, departure, type }); }
     catch (error) { setFormError(error instanceof Error ? error.message : "Confira os horários."); return; }
     const updating = editing || hasExisting;
-    if (updating) animateMascot("thinking");
     setSaving(true);
     try {
       const location = saveGps && type !== "folga" && !editing ? await currentPosition() : editingLocation;
@@ -290,7 +280,6 @@ export function OvertimeTracker() {
       const targetMonth = closingMonth(date, closing);
       setMonth(targetMonth); setFilter("todos"); setEditing(false); setEditingLocation(null);
       await queryClient.invalidateQueries({ queryKey: ["overtime-days", user.id] });
-      if (!updating) animateMascot("saved");
       toast.success(offline ? "Dia salvo no celular. Será enviado quando houver internet." : "Dia salvo com sucesso!");
     } catch (error) { setFormError(error instanceof Error ? error.message : "Não foi possível salvar."); }
     finally { setSaving(false); }
@@ -324,7 +313,7 @@ export function OvertimeTracker() {
     </header>
       <div className="page-heading">
         <div className="heading-copy"><p className="eyebrow">SEU TEMPO TEM VALOR</p><h1>{activeTab === "salary" ? "Horas e salário" : activeTab === "days" ? "Dias lançados" : "Minhas horas extras"}</h1><Button variant="ghost" size="icon" className="theme-switch" aria-label="Alternar tema" title={theme === "material" ? "Usar tema verde menta" : "Usar tema Material You"} onClick={toggleTheme}><Palette /></Button></div>
-        <div className="header-illustration"><img className="header-person" src={headerCompanion.url} alt="Bonequinho sorridente segurando um checklist" /><ClockMascot key={`heading-${mascotEvent}-${activeTab}`} mood={mascotMood} small plant onClick={() => animateMascot("thinking")} /></div>
+        <div className="header-illustration"><img className="header-person" src={headerCompanion.url} alt="Bonequinho sorridente segurando um checklist" /><div className="foliage-pot" aria-label="Vaso de folhagem"><span className="plant-stem" /><span className="plant-leaf leaf-one" /><span className="plant-leaf leaf-two" /><span className="plant-leaf leaf-three" /><span className="plant-leaf leaf-four" /><span className="plant-pot" /></div></div>
       </div>
     </div>
     <main>
@@ -350,7 +339,7 @@ export function OvertimeTracker() {
           </form>
         </section>
         <section className="summary-section" aria-label="Resumo do mês" hidden={activeTab !== "salary"}>
-          <div className="salary-toolbar"><Button variant="outline" onClick={() => selectTab("days")}><CalendarCheck2 /> Dias lançados</Button><Button onClick={() => { const day = days.find((d) => d.date === date) ?? days[0]; animateMascot("thinking"); if (day) editDay(day); else selectTab("register"); }}><RefreshCw /> Atualizar dia</Button></div>
+          <div className="salary-toolbar"><Button variant="outline" onClick={() => selectTab("days")}><CalendarCheck2 /> Dias lançados</Button><Button onClick={() => { const day = days.find((d) => d.date === date) ?? days[0]; if (day) editDay(day); else selectTab("register"); }}><RefreshCw /> Atualizar dia</Button></div>
           <div className="summary-heading"><h2 className="section-title"><CircleDollarSign /> Horas extras do mês</h2><Button variant="ghost" size="icon" aria-label={showOvertime ? "Ocultar valores de horas extras" : "Mostrar valores de horas extras"} title={showOvertime ? "Ocultar valores de horas extras" : "Mostrar valores de horas extras"} aria-pressed={showOvertime} onClick={() => setShowOvertime((value) => !value)}>{showOvertime ? <Eye /> : <EyeOff />}</Button></div>
           <div className="summary-grid">
             <article className="summary-stat"><span className="rate-label"><i className="rate-dot" /> ADICIONAL 50%</span><h3>{loading ? "—" : formatMinutes(total50)}</h3><p>{shift.workDays ? "Nos seus dias de trabalho" : saturdayMode === "50" ? "Segunda a sexta e sábados" : "Segunda a sexta"}</p><strong>{loading ? "—" : overtimeMoney(value50)}</strong></article>
@@ -372,7 +361,7 @@ export function OvertimeTracker() {
         </article>)}</div>}
       </section>
     </main>
-    <nav className="bottom-tabs" aria-label="Abas principais">{([{ id: "home", label: "Início", icon: Home }, { id: "register", label: "Registrar", icon: Plus }, { id: "salary", label: "Resumo", icon: ChartNoAxesCombined }] as const).map(({ id, label, icon: Icon }) => <Button key={id} variant="ghost" className={`bottom-tab ${activeTab === id || id === "salary" && activeTab === "days" ? "active" : ""}`} aria-current={activeTab === id ? "page" : undefined} onClick={() => selectTab(id)}><span className="tab-icon"><Icon /></span><span>{label}</span></Button>)}<Button variant="ghost" className="bottom-tab" onClick={() => setAccountOpen(true)}><span className="tab-icon"><UserRound /></span><span>Perfil</span></Button></nav>
+    <nav className="bottom-tabs" aria-label="Abas principais">{([{ id: "home", label: "Início", icon: Home }, { id: "register", label: "Registrar", icon: Plus }, { id: "salary", label: "Resumo", icon: ChartNoAxesCombined }] as const).map(({ id, label, icon: Icon }) => <Button key={id} variant="ghost" className={`bottom-tab ${activeTab === id || id === "salary" && activeTab === "days" ? "active" : ""}`} aria-current={activeTab === id ? "page" : undefined} onClick={() => selectTab(id)}><span className="tab-icon"><Icon /></span><span>{label}</span></Button>)}</nav>
     <footer className="app-footer"><span><ShieldCheck size={12} /> Seus registros são privados.</span><span>Hora 50%: {overtimeMoney(rates.h50)} · Hora 100%: {overtimeMoney(rates.h100)}</span></footer>
     <AccountDialog open={accountOpen} onOpenChange={setAccountOpen} />
     <Dialog open={printOpen} onOpenChange={setPrintOpen}><DialogContent className="account-modal"><DialogHeader><DialogTitle>Histórico do mês</DialogTitle><DialogDescription>Histórico completo do período selecionado.</DialogDescription></DialogHeader><div><label className="field-label" htmlFor="print-month">Mês de fechamento</label><Input id="print-month" type="month" className="tracker-input" value={month} onChange={(event) => { if (event.target.value) { setMonth(event.target.value); setFilter("todos"); } }} /><p className="settings-note">{month ? periodLabel(month, closing) : ""}</p></div><p className="text-sm text-muted-foreground">{daysQuery.isFetching || settingsQuery.isFetching ? "Carregando histórico…" : daysQuery.isError || settingsQuery.isError ? "Não foi possível carregar o histórico." : `${days.length} dias lançados · ${overtimeMoney(value50 + value100)}`}</p><div className="grid grid-cols-2 gap-2"><Button variant="outline" disabled={!reportReady} onClick={() => window.print()}><Printer /> Imprimir</Button><Button disabled={!pdfReady} onClick={() => { if (pdfReady && pdf) void deliverFile(pdf.blob, `horas-extras-${month}.pdf`).catch(() => toast.error("Não foi possível exportar o PDF.")); }}>{!pdfReady && reportReady && !pdfError ? <Loader2 className="animate-spin" /> : <Download />} Exportar PDF</Button></div>{pdfError && <p className="error-text" role="alert">Não foi possível gerar o PDF. Feche e abra o histórico para tentar novamente.</p>}</DialogContent></Dialog>

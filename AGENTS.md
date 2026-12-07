@@ -44,4 +44,4 @@ use the editor.
 - GPS is captured once at save time (device geolocation, works offline) when the device-level toggle is on; edits keep the original location.
 - Use validated, owner-scoped device shift preferences over the account shift when present; pass selected workDays, shift and divisor to shared calculations, print and PDF so offline customization stays consistent, while legacy Saturday modes apply only without custom workDays.
 - Keep bottom navigation as local dashboard views (home, register, summary) with inline profile access and history reachable from summary, so navigation preserves drafts, period, privacy and authenticated data.
-- Animate separated layers of the supplied mascot with CSS and honor reduced motion; success reactions occur only after a record is saved, not after failed requests.
+- Success reactions occur only after a record is saved, not after failed requests.
