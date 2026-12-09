@@ -21,6 +21,8 @@ import { saveClosingOverride, clearMonth, deleteDay, getSettings, listDays, save
 export function OvertimeTracker() {
   const { user, ready } = useAccount();
   const [activeTab, setActiveTab] = useState<"home" | "register" | "salary" | "days">("home");
+  const [personMood, setPersonMood] = useState<{ mood: PersonMood; n: number }>({ mood: "wake", n: 0 });
+  function playMood(mood: PersonMood) { setPersonMood((m) => ({ mood, n: m.n + 1 })); }
   const [theme, setTheme] = useState<AppTheme>("material");
   const [deviceShift, setDeviceShift] = useState<ShiftSettings | null>(null);
   const [divisor, setDivisor] = useState(200);
@@ -76,6 +78,7 @@ export function OvertimeTracker() {
     setTheme(next); try { saveTheme(next); } catch { toast.error("Não foi possível guardar o tema neste celular."); }
   }
   function selectTab(tab: "home" | "register" | "salary" | "days") {
+    if (tab === "register") playMood("walk");
     setActiveTab(tab); window.scrollTo({ top: 0, behavior: "instant" });
   }
   async function shareApp() {
@@ -266,7 +269,8 @@ export function OvertimeTracker() {
   async function submit(event: FormEvent) {
     event.preventDefault(); setFormError("");
     if (!user) { setAccountOpen(true); return; }
-    try { calculateDay({ date, arrival, departure, type }); }
+    let dayMinutes = 0;
+    try { dayMinutes = calculateDay({ date, arrival, departure, type }).minutes; }
     catch (error) { setFormError(error instanceof Error ? error.message : "Confira os horários."); return; }
     const updating = editing || hasExisting;
     setSaving(true);
@@ -280,6 +284,7 @@ export function OvertimeTracker() {
       const targetMonth = closingMonth(date, closing);
       setMonth(targetMonth); setFilter("todos"); setEditing(false); setEditingLocation(null);
       await queryClient.invalidateQueries({ queryKey: ["overtime-days", user.id] });
+      playMood(dayMinutes > 0 ? "goal" : updating ? "saved2" : "saved");
       toast.success(offline ? "Dia salvo no celular. Será enviado quando houver internet." : "Dia salvo com sucesso!");
     } catch (error) { setFormError(error instanceof Error ? error.message : "Não foi possível salvar."); }
     finally { setSaving(false); }
@@ -313,7 +318,7 @@ export function OvertimeTracker() {
     </header>
       <div className="page-heading">
         <div className="heading-copy"><p className="eyebrow">SEU TEMPO TEM VALOR</p><h1>{activeTab === "salary" ? "Horas e salário" : activeTab === "days" ? "Dias lançados" : "Minhas horas extras"}</h1><Button variant="ghost" size="icon" className="theme-switch" aria-label="Alternar tema" title={theme === "material" ? "Usar tema verde menta" : "Usar tema Material You"} onClick={toggleTheme}><Palette /></Button></div>
-        <div className="header-illustration"><img className="header-person" src={headerCompanion.url} alt="Bonequinho sorridente segurando um checklist" /><div className="foliage-pot" aria-label="Vaso de folhagem"><span className="plant-stem" /><span className="plant-leaf leaf-one" /><span className="plant-leaf leaf-two" /><span className="plant-leaf leaf-three" /><span className="plant-leaf leaf-four" /><span className="plant-pot" /></div></div>
+        <div className="header-illustration"><HeaderPerson key={personMood.n} mood={personMood.mood} /></div>
       </div>
     </div>
     <main>
@@ -392,4 +397,18 @@ export function OvertimeTracker() {
 }
 function isNetworkError(error: unknown) {
   return (typeof navigator !== "undefined" && !navigator.onLine) || error instanceof TypeError;
+}
+
+type PersonMood = "wake" | "walk" | "saved" | "saved2" | "goal";
+const MOOD_MS: Record<PersonMood, number> = { wake: 2600, walk: 1400, saved: 2600, saved2: 2200, goal: 3000 };
+function HeaderPerson({ mood }: { mood: PersonMood }) {
+  const [active, setActive] = useState(true);
+  useEffect(() => { const t = window.setTimeout(() => setActive(false), MOOD_MS[mood]); return () => window.clearTimeout(t); }, [mood]);
+  const bubble = !active ? null : mood === "wake" ? "Oi! 👋" : mood === "saved" ? "Registrado! 👍" : mood === "saved2" ? "De novo! 👍👍" : mood === "goal" ? "Meta batida! 🎉" : null;
+  return <div className={`person-stage ${active ? `person-${mood}` : "person-idle"}`}>
+    {bubble && <span className="person-bubble" role="status">{bubble}</span>}
+    {active && (mood === "saved" || mood === "goal") && <span className="person-confetti" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ "--i": i } as React.CSSProperties} />)}</span>}
+    {active && (mood === "saved" || mood === "saved2") && <span className="person-thumbs" aria-hidden="true"><b>👍</b>{mood === "saved2" && <b>👍</b>}</span>}
+    <span className="person-float"><span className="person-act"><img className="header-person" src={headerCompanion.url} alt="Bonequinho sorridente" /></span></span>
+  </div>;
 }

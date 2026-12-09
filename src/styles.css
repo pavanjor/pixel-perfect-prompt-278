@@ -659,3 +659,35 @@ body { min-width: 320px; }
  .header-illustration { width: 132px; }
  .header-person { width: 104px; }
 }
+
+/* Animações do bonequinho do topo (mesma imagem, só movimento) */
+.person-stage { position: absolute; left: 0; bottom: 0; width: 165px; height: 175px; }
+.person-stage .header-person { position: static; display: block; }
+.person-float, .person-act { display: block; transform-origin: 50% 100%; }
+.person-float { animation: person-float 3.2s ease-in-out infinite; }
+.person-act { animation: person-blink 3s infinite; }
+.person-stage:hover .person-act { animation: person-laugh .9s ease-in-out; }
+.person-wake .person-act { animation: person-wake 2.6s ease-in-out; }
+.person-walk .person-act { animation: person-walk 1.4s ease-in-out; }
+.person-saved .person-act { animation: person-jump .8s ease-out 2; }
+.person-saved2 .person-act { animation: person-jump .55s ease-out 2, person-blink-fast .3s 1.2s 2; }
+.person-goal .person-act { animation: person-dance 3s ease-in-out; }
+.person-bubble { position: absolute; top: -6px; left: 60%; z-index: 3; white-space: nowrap; background: #fff; color: #1E7A46; font-weight: 800; font-size: 13px; padding: 5px 10px; border-radius: 14px; box-shadow: 0 4px 12px rgb(0 0 0 / .12); animation: bubble-pop .35s ease-out; }
+.person-thumbs { position: absolute; top: 40%; right: -6px; z-index: 3; display: flex; gap: 2px; font-size: 22px; }
+.person-thumbs b { animation: thumb-pop .6s ease-out both; }
+.person-thumbs b + b { animation-delay: .35s; }
+.person-confetti { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.person-confetti i { position: absolute; left: 50%; top: 30%; width: 7px; height: 10px; border-radius: 2px; background: hsl(calc(var(--i) * 37) 90% 60%); animation: confetti 1.6s ease-out both; animation-delay: calc(var(--i) * 30ms); --a: calc(var(--i) * 30deg); }
+@keyframes person-float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+@keyframes person-blink { 0%,93%,100% { transform: scaleY(1) } 96% { transform: scaleY(.96) } }
+@keyframes person-blink-fast { 50% { transform: scaleY(.95) } }
+@keyframes person-laugh { 0%,100% { transform: translateY(0) rotate(0) } 20% { transform: translateY(-14px) rotate(-5deg) } 40% { transform: translateY(0) rotate(5deg) } 60% { transform: rotate(-4deg) } 80% { transform: rotate(3deg) } }
+@keyframes person-wake { 0% { transform: scaleY(.9) translateY(4px); filter: brightness(.85) } 20% { transform: scaleY(1.03) } 30%,50% { transform: rotate(-3deg) } 40%,60% { transform: rotate(3deg) } 70%,90% { transform: rotate(-6deg) } 80% { transform: rotate(4deg) } 100% { transform: none; filter: none } }
+@keyframes person-walk { 0% { transform: translateX(0) } 10%,30% { transform: translateX(10px) translateY(-4px) rotate(4deg) } 20%,40% { transform: translateX(20px) rotate(-3deg) } 50% { transform: translateX(28px) translateY(-4px) } 60%,80% { transform: translateX(16px) rotate(3deg) } 70%,90% { transform: translateX(6px) translateY(-4px) rotate(-3deg) } 100% { transform: translateX(0) } }
+@keyframes person-jump { 0%,100% { transform: translateY(0) scale(1) } 15% { transform: scale(1.05,.92) } 45% { transform: translateY(-22px) scale(.97,1.04) } 80% { transform: translateY(0) scale(1.04,.95) } }
+@keyframes person-dance { 0%,100% { transform: none } 10%,30% { transform: rotate(-8deg) translateX(-6px) } 20%,40% { transform: rotate(8deg) translateX(6px) } 55% { transform: translateY(-16px) rotateY(180deg) } 70% { transform: translateY(0) rotateY(360deg) } 80% { transform: rotate(-6deg) } 90% { transform: rotate(6deg) } }
+@keyframes bubble-pop { from { transform: scale(.4); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+@keyframes thumb-pop { 0% { transform: scale(0) rotate(-30deg); opacity: 0 } 60% { transform: scale(1.3) rotate(10deg); opacity: 1 } 100% { transform: scale(1) } }
+@keyframes confetti { 0% { transform: translate(0,0) rotate(0); opacity: 1 } 100% { transform: rotate(var(--a)) translateY(-90px) rotate(360deg); opacity: 0 } }
+@media (max-width: 640px) { .person-stage { width: 118px; height: 139px; left: -5px; } .person-stage .header-person { width: 118px; height: 139px; } }
+@media (prefers-reduced-motion: reduce) { .person-stage * { animation: none !important; } }
